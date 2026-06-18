@@ -134,6 +134,16 @@ function findSegments(
   return result
 }
 
+// Lightweight: parse just the first track point without computing the full course.
+// Used to backfill start_lat/start_lon on races uploaded before Phase 5.
+export function extractStartCoords(xmlContent: string): { lat: number; lon: number } | null {
+  const parser = new GpxParser()
+  parser.parse(xmlContent)
+  const first = parser.tracks[0]?.points[0]
+  if (!first) return null
+  return { lat: first.lat, lon: first.lon }
+}
+
 export function parseGpx(xmlContent: string): ParsedCourse {
   const parser = new GpxParser()
   parser.parse(xmlContent)

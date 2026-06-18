@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getForecast, getNormals } from '@/lib/weather/provider'
 import { geocodeLocation } from '@/lib/weather/geocode'
+import { extractStartCoords } from '@/lib/gpx/parse'
 import { interpretWeatherWithAI } from '@/lib/ai/weather-analysis'
 import type { WeatherData, LatLon } from '@/lib/weather/types'
 import type { Json } from '@/lib/database.types'
@@ -81,12 +82,18 @@ export async function fetchWeatherAction(raceId: string): Promise<{ success?: bo
     return { success: true }
   }
 
-  // Resolve coordinates
+  // Resolve coordinates — four-step order:
+  // 1. Deterministic JSON (set by GPX upload in Phase 5+)
+  // 2. Self-heal: download existing GPX and backfill start_lat/start_lon (one-time fix for old races)
+  // 3. Reuse coords already stored in weather_json (avoids re-geocoding on every refresh)
+  // 4. Nominatim geocode from race.location text (last resort; result cached in weather_json)
   let coords: LatLon | null = null
   let locationSource: 'gpx' | 'geocoded' = 'geocoded'
 
   const courseJson = brief?.course_analysis_json as Record<string, unknown> | null
   const deterministic = courseJson?.deterministic as Record<string, unknown> | undefined
+
+  // Step 1: coords already in deterministic JSON
   if (
     deterministic &&
     typeof deterministic.start_lat === 'number' &&
@@ -94,7 +101,45 @@ export async function fetchWeatherAction(raceId: string): Promise<{ success?: bo
   ) {
     coords = { lat: deterministic.start_lat, lon: deterministic.start_lon }
     locationSource = 'gpx'
-  } else if (race.location) {
+  }
+
+  // Step 2: GPX exists but was uploaded before Phase 5 — download, extract, backfill
+  if (!coords && race.gpx_url && brief?.id) {
+    try {
+      const { data: fileData } = await supabase.storage
+        .from('gpx-files')
+        .download(race.gpx_url)
+      if (fileData) {
+        const xml = await fileData.text()
+        const startCoords = extractStartCoords(xml)
+        if (startCoords) {
+          coords = startCoords
+          locationSource = 'gpx'
+          // Backfill so future fetches skip this step
+          await supabase
+            .from('race_briefs')
+            .update({
+              course_analysis_json: {
+                ...courseJson,
+                deterministic: { ...(deterministic ?? {}), start_lat: startCoords.lat, start_lon: startCoords.lon },
+              } as Json,
+            })
+            .eq('id', brief.id)
+        }
+      }
+    } catch {
+      // Non-fatal — fall through to geocoding
+    }
+  }
+
+  // Step 3: reuse geocoded coords from the previous weather fetch
+  if (!coords && storedWeather?.lat && storedWeather?.lon) {
+    coords = { lat: storedWeather.lat, lon: storedWeather.lon }
+    locationSource = 'geocoded'
+  }
+
+  // Step 4: Nominatim geocode (1 req/s limit; Next.js caches this fetch for 24 h)
+  if (!coords && race.location) {
     coords = await geocodeLocation(race.location)
     locationSource = 'geocoded'
   }
