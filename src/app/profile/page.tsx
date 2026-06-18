@@ -1,0 +1,205 @@
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { updateProfile } from '@/lib/actions/profile'
+import {
+  weightToDisplay,
+  weightUnit,
+  type UnitPreference,
+} from '@/lib/units'
+
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>
+}) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect('/auth/login')
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  const { error, saved } = await searchParams
+  const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
+
+  return (
+    <div className="max-w-2xl">
+      <div className="mb-12">
+        <div className="label mb-4">Athlete profile</div>
+        <h1 className="display mb-4 text-4xl font-light leading-[1.05] text-[#f5f5f5] md:text-5xl">
+          Calibrate the engine.
+        </h1>
+        <p className="leading-relaxed text-[#b8b8b8]">
+          These numbers feed every calculation. Pacing, fueling, time estimates — all of it builds from here.
+        </p>
+      </div>
+
+      {saved && (
+        <div className="mb-6 border border-[#7dd87d]/30 bg-[#7dd87d]/5 px-4 py-3 text-sm text-[#7dd87d]">
+          Profile saved.
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-6 border border-[#ff6b6b]/30 bg-[#ff6b6b]/5 px-4 py-3 text-sm text-[#ff6b6b]">
+          {decodeURIComponent(error)}
+        </div>
+      )}
+
+      <form action={updateProfile}>
+        <div className="label mb-3">You</div>
+        <div className="mb-10 border border-[#222222]">
+          <ProfileField
+            label="Email"
+            value={user.email ?? ''}
+            readOnly
+            detail="Managed by your sign-in method"
+          />
+          <ProfileField
+            label={`Weight (${weightUnit(unitPref)})`}
+            name="weight"
+            defaultValue={weightToDisplay(profile?.weight_kg ?? null, unitPref)}
+            placeholder={`Your weight in ${weightUnit(unitPref)}`}
+            inputMode="decimal"
+          />
+          <ProfileField
+            label="FTP (watts)"
+            name="ftp"
+            defaultValue={profile?.ftp?.toString() ?? ''}
+            placeholder="e.g. 285"
+            inputMode="numeric"
+          />
+          <ExperienceField current={profile?.experience_level ?? ''} />
+          <UnitsField current={unitPref} />
+        </div>
+
+        <div className="label mb-3">Subscription</div>
+        <div className="mb-10 border border-[#222222]">
+          <div className="border-b border-[#222222] px-5 py-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="w-28 flex-shrink-0 md:w-32">
+                <span className="label">Tier</span>
+              </div>
+              <div className="flex flex-1 items-center gap-3">
+                <span className="text-base text-[#f5f5f5]">Free</span>
+              </div>
+            </div>
+            <div className="mt-2 text-xs text-[#707070] md:ml-[152px]">
+              Upgrade for race-day mode, offline access, competitor scout
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="submit"
+            className="border border-[#ff7a45] px-6 py-2.5 text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)]"
+          >
+            Save changes
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function ProfileField({
+  label,
+  name,
+  value,
+  defaultValue,
+  placeholder,
+  readOnly,
+  detail,
+  inputMode,
+}: {
+  label: string
+  name?: string
+  value?: string
+  defaultValue?: string
+  placeholder?: string
+  readOnly?: boolean
+  detail?: string
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']
+}) {
+  return (
+    <div className="border-b border-[#222222] px-5 py-4 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="w-28 flex-shrink-0 md:w-32">
+          <span className="label">{label}</span>
+        </div>
+        <div className="flex flex-1 items-center gap-3 min-w-0">
+          <input
+            name={name}
+            value={value}
+            defaultValue={defaultValue}
+            placeholder={placeholder}
+            readOnly={readOnly}
+            inputMode={inputMode}
+            className="flex-1 min-w-0 bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5] read-only:cursor-default read-only:text-[#b8b8b8]"
+          />
+        </div>
+      </div>
+      {detail && (
+        <div className="mt-2 text-xs text-[#707070] md:ml-[152px]">{detail}</div>
+      )}
+    </div>
+  )
+}
+
+function ExperienceField({ current }: { current: string }) {
+  const options = ['Beginner', 'Intermediate', 'Advanced', 'Expert']
+  return (
+    <div className="border-b border-[#222222] px-5 py-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="w-28 flex-shrink-0 md:w-32">
+          <span className="label">Experience</span>
+        </div>
+        <div className="flex flex-1 items-center gap-2 min-w-0">
+          <select
+            name="experience_level"
+            defaultValue={current || ''}
+            className="flex-1 min-w-0 bg-transparent text-base text-[#f5f5f5] outline-none appearance-none cursor-pointer"
+          >
+            <option value="" className="bg-[#181818]">Select level</option>
+            {options.map((o) => (
+              <option key={o} value={o.toLowerCase()} className="bg-[#181818]">
+                {o}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-[#707070] flex-shrink-0">▾</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function UnitsField({ current }: { current: UnitPreference }) {
+  return (
+    <div className="px-5 py-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="w-28 flex-shrink-0 md:w-32">
+          <span className="label">Units</span>
+        </div>
+        <div className="flex flex-1 items-center gap-2 min-w-0">
+          <select
+            name="unit_preference"
+            defaultValue={current}
+            className="flex-1 min-w-0 bg-transparent text-base text-[#f5f5f5] outline-none appearance-none cursor-pointer"
+          >
+            <option value="imperial" className="bg-[#181818]">Imperial (mi · ft · lbs · °F)</option>
+            <option value="metric" className="bg-[#181818]">Metric (km · m · kg · °C)</option>
+          </select>
+          <span className="text-xs text-[#707070] flex-shrink-0">▾</span>
+        </div>
+      </div>
+    </div>
+  )
+}
