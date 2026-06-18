@@ -13,6 +13,7 @@ export async function createRaceAction(input: {
   elevationRaw: string
   discipline: 'mtb' | 'gravel' | null
   raceDescription: string | null
+  sourceUrl?: string | null
 }): Promise<{ raceId: string; userId: string } | { error: string }> {
   const supabase = await createClient()
   const {
@@ -46,6 +47,11 @@ export async function createRaceAction(input: {
       elevation_gain_m,
       discipline: input.discipline || null,
       race_description: input.raceDescription?.trim() || null,
+      // source_url + fetch_status: set when the race originates from a failed URL import
+      // (user was routed to manual entry after the fetcher couldn't read the page).
+      // A successful import sets these in confirmImportAction instead.
+      source_url: input.sourceUrl?.trim() || null,
+      fetch_status: input.sourceUrl?.trim() ? 'manual' : null,
       manual_entry: true,
     })
     .select('id')

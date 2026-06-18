@@ -4,7 +4,12 @@ import { createClient } from '@/lib/supabase/server'
 import { NewRaceForm } from './NewRaceForm'
 import type { UnitPreference } from '@/lib/units'
 
-export default async function NewRacePage() {
+
+export default async function NewRacePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ url?: string }>
+}) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -12,11 +17,10 @@ export default async function NewRacePage() {
 
   if (!user) redirect('/auth/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('unit_preference')
-    .eq('id', user.id)
-    .single()
+  const [{ data: profile }, { url: sourceUrl }] = await Promise.all([
+    supabase.from('profiles').select('unit_preference').eq('id', user.id).single(),
+    searchParams,
+  ])
 
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
 
@@ -37,11 +41,28 @@ export default async function NewRacePage() {
           Add a race.
         </h1>
         <p className="leading-relaxed text-[#c8c8c8]">
-          Fill in what you know. GPX and description are optional — both can be added from the race brief later.
+          {sourceUrl
+            ? 'The page couldn’t be read automatically. Fill in what you know — the URL is saved.'
+            : 'Fill in what you know. GPX and description are optional — both can be added from the race brief later.'}
         </p>
+        {!sourceUrl && (
+          <p className="mt-3 text-sm text-[#707070]">
+            Have a URL?{' '}
+            <Link href="/races/import" className="text-[#707070] underline decoration-[#4a4a4a] hover:text-[#b8b8b8]">
+              Import automatically →
+            </Link>
+          </p>
+        )}
       </div>
 
-      <NewRaceForm unitPref={unitPref} userId={user.id} />
+      {sourceUrl && (
+        <div className="mb-6 border border-[#2e2e2e] px-4 py-3">
+          <div className="label mb-1">Source URL</div>
+          <div className="mono truncate text-xs text-[#707070]">{sourceUrl}</div>
+        </div>
+      )}
+
+      <NewRaceForm unitPref={unitPref} userId={user.id} sourceUrl={sourceUrl ?? null} />
     </div>
   )
 }

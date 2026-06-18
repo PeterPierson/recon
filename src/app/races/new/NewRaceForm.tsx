@@ -11,11 +11,12 @@ import { distanceUnit, elevationUnit, type UnitPreference } from '@/lib/units'
 interface NewRaceFormProps {
   unitPref: UnitPreference
   userId: string
+  sourceUrl?: string | null
 }
 
 type SubmitPhase = 'idle' | 'creating' | 'uploading' | 'processing'
 
-export function NewRaceForm({ unitPref, userId }: NewRaceFormProps) {
+export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormProps) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [, startTransition] = useTransition()
@@ -55,6 +56,7 @@ export function NewRaceForm({ unitPref, userId }: NewRaceFormProps) {
         elevationRaw: (data.get('elevation_gain') as string) ?? '',
         discipline: ((data.get('discipline') as string) || null) as 'mtb' | 'gravel' | null,
         raceDescription: (data.get('race_description') as string) || null,
+        sourceUrl: sourceUrl || null,
       })
 
       if ('error' in result) {

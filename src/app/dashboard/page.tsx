@@ -118,13 +118,23 @@ export default async function DashboardPage() {
           <p className="mb-6 text-[#9a9a9a]">
             Add your first race to start building your brief.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-6">
           <Link
-            href="/races/new"
+            href="/races/import"
             className="inline-flex items-center gap-2 text-[#ff7a45] transition-colors hover:opacity-80"
           >
-            <span className="text-lg leading-none">+</span>
-            <span>Add a race</span>
+            <span className="text-lg leading-none">↑</span>
+            <span>Import from URL</span>
           </Link>
+          <span className="text-[#4a4a4a]">·</span>
+          <Link
+            href="/races/new"
+            className="inline-flex items-center gap-2 text-[#707070] transition-colors hover:text-[#b8b8b8]"
+          >
+            <span className="text-lg leading-none">+</span>
+            <span>Add manually</span>
+          </Link>
+          </div>
         </div>
       ) : (
         <div className="mb-16 border border-[#222222]">
@@ -164,11 +174,19 @@ export default async function DashboardPage() {
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-6 text-sm">
         <Link
-          href="/races/new"
+          href="/races/import"
           className="flex items-center gap-2 text-[#ff7a45] transition-colors hover:opacity-80"
         >
+          <span className="text-lg leading-none">↑</span>
+          <span>Import from URL</span>
+        </Link>
+        <span className="text-[#4a4a4a]">·</span>
+        <Link
+          href="/races/new"
+          className="flex items-center gap-2 text-[#707070] transition-colors hover:text-[#b8b8b8]"
+        >
           <span className="text-lg leading-none">+</span>
-          <span>Add a race</span>
+          <span>Add manually</span>
         </Link>
       </div>
     </div>

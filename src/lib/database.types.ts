@@ -51,6 +51,7 @@ export type Database = {
           race_description: string | null
           source_url: string | null
           fetch_status: string | null
+          import_json: Json | null
           manual_entry: boolean
           cached_for_offline_at: string | null
           created_at: string
@@ -68,6 +69,7 @@ export type Database = {
           race_description?: string | null
           source_url?: string | null
           fetch_status?: string | null
+          import_json?: Json | null
           manual_entry?: boolean
           cached_for_offline_at?: string | null
           created_at?: string
@@ -83,6 +85,7 @@ export type Database = {
           race_description?: string | null
           source_url?: string | null
           fetch_status?: string | null
+          import_json?: Json | null
           manual_entry?: boolean
           cached_for_offline_at?: string | null
         }
