@@ -5,6 +5,58 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { parseDistanceToKm, parseElevationToM, type UnitPreference } from '@/lib/units'
 
+export async function createRaceAction(input: {
+  name: string
+  raceDate: string | null
+  location: string | null
+  distanceRaw: string
+  elevationRaw: string
+  discipline: 'mtb' | 'gravel' | null
+  raceDescription: string | null
+}): Promise<{ raceId: string; userId: string } | { error: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) return { error: 'Not authenticated.' }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('unit_preference')
+    .eq('id', user.id)
+    .single()
+
+  const unitPreference: UnitPreference = (profile?.unit_preference as UnitPreference) || 'imperial'
+  const name = input.name.trim()
+
+  if (!name) return { error: 'Race name is required.' }
+
+  const distance_km = parseDistanceToKm(input.distanceRaw, unitPreference)
+  const elevation_gain_m = parseElevationToM(input.elevationRaw, unitPreference)
+
+  const { data: race, error } = await supabase
+    .from('races')
+    .insert({
+      user_id: user.id,
+      name,
+      race_date: input.raceDate || null,
+      location: input.location?.trim() || null,
+      distance_km,
+      elevation_gain_m,
+      discipline: input.discipline || null,
+      race_description: input.raceDescription?.trim() || null,
+      manual_entry: true,
+    })
+    .select('id')
+    .single()
+
+  if (error || !race) return { error: error?.message ?? 'Failed to create race.' }
+
+  revalidatePath('/dashboard')
+  return { raceId: race.id, userId: user.id }
+}
+
 export async function createRace(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

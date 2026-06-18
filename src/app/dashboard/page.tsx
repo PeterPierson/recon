@@ -45,6 +45,11 @@ export default async function DashboardPage() {
     .single()
 
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
+
+  // TODO (Phase 9): filter out archived races by default once races.status column exists.
+  // Add .eq('status', 'active') to the query above, and a toggle to show archived ones.
+  // Currently all races show; archived races are a Phase 9 concept (see 001_initial_schema.sql).
+
   const upcomingRaces = (races ?? []).filter((r) => {
     if (!r.race_date) return true
     return (daysUntil(r.race_date) ?? 1) >= 0

@@ -106,6 +106,30 @@ export default async function ProfilePage({
           </button>
         </div>
       </form>
+
+      {/*
+        TODO (Phase 7): account deletion + per-race delete UI
+
+        Account deletion belongs here as a dedicated danger-zone section below the form.
+        Per-race delete belongs on the race brief page (/races/[id]).
+
+        Account deletion steps (see also 001_initial_schema.sql profiles TODO):
+          1. Show confirmation dialog with typed email confirmation ("Type your email to confirm").
+          2. Call a server action that:
+               a. Lists and deletes all storage objects under gpx-files/{userId}/ via
+                  supabase.storage.from('gpx-files').list(userId) → .remove([...paths])
+               b. Calls supabase.auth.admin.deleteUser(userId) — cascades through all DB rows.
+          3. Sign the user out client-side and redirect to /.
+        Per-race delete:
+          1. Confirm dialog on the brief page.
+          2. Delete storage file gpx-files/{userId}/{raceId}.gpx if it exists.
+          3. Delete the races row — cascade handles race_briefs and ai_sources.
+          4. Redirect to /dashboard.
+
+        Privacy note: treat account deletion as a first-class feature, not an afterthought.
+        Once there are real users this is a GDPR/CCPA expectation. The cascade FKs are already
+        in place (Phase 1); the only manual step is storage cleanup.
+      */}
     </div>
   )
 }

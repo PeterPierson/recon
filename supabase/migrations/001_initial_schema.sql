@@ -4,6 +4,20 @@
 -- profiles table
 -- Named 'profiles' to avoid collision with Supabase's internal auth.users table.
 -- id references auth.users so rows are cleaned up when accounts are deleted.
+--
+-- TODO (Phase 7): account deletion + per-race delete
+-- Full account deletion must be a user-accessible action (privacy expectation; likely legally
+-- required once there are real users). Steps:
+--   1. Delete storage objects under gpx-files/{user_id}/ — NOT covered by cascade; must be
+--      called explicitly via Supabase Storage API or a Postgres function + pg_net.
+--   2. Delete the auth.users row — cascades automatically through:
+--        auth.users → profiles (on delete cascade)
+--        auth.users → races (on delete cascade)
+--        races → race_briefs (on delete cascade, see 002 migration)
+--        race_briefs → ai_sources (on delete cascade, see 002 migration)
+--   3. Per-race delete follows the same cascade (races → race_briefs → ai_sources) plus
+--      deleting the individual storage file at gpx-files/{user_id}/{race_id}.gpx.
+-- The cascade FKs are already in place. The only gap is storage file cleanup.
 create table if not exists public.profiles (
   id              uuid        primary key references auth.users(id) on delete cascade,
   weight_kg       numeric,
@@ -32,6 +46,16 @@ create table if not exists public.races (
   manual_entry          boolean     not null default true,
   cached_for_offline_at timestamptz,
   created_at            timestamptz not null default now()
+  -- TODO (Phase 5/8): add laps integer null
+  -- Used for per-lap fueling calc (Phase 5) and drop bag manifest + mid-race adjuster (Phase 8).
+  -- Nullable — single-loop races leave it null (treated as 1 lap).
+  --
+  -- TODO (Phase 9): add race archiving
+  -- Suggested columns: status text default 'active' check (status in ('active', 'archived'))
+  --                    archived_at timestamptz null
+  -- Dashboard query adds .eq('status', 'active') by default; archived view is a toggle.
+  -- Natural fit alongside Phase 9 race reports — a race gets archived after the report is filed.
+  -- Per-race delete (see profiles TODO below) is the nuclear option; archiving is the soft one.
 );
 
 -- Auto-create a profile row whenever a new auth user is created.
