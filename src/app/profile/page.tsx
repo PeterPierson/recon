@@ -87,6 +87,7 @@ export default async function ProfilePage({
                 <span className="label">Tier</span>
               </div>
               <div className="flex flex-1 items-center gap-3">
+                {/* TODO(Phase 6 polish): tier badge color may read too dark — revisit contrast and style */}
                 <span className="text-base text-[#f5f5f5]">Free</span>
               </div>
             </div>

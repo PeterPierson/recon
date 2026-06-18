@@ -234,7 +234,7 @@ function DataPoint({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <div className="label mb-1.5">{label}</div>
-      <div className="mono text-base text-[#f5f5f5]">{value}</div>
+      <div className="mono text-[1rem] text-[#f5f5f5]">{value}</div>
     </div>
   )
 }
