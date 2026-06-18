@@ -7,10 +7,16 @@ import { kmToMi } from '@/lib/units'
 import type { PacingPlan } from '@/lib/pacing/types'
 import type { UnitPreference } from '@/lib/units'
 
+interface ProfilePt {
+  distance_km: number
+  elevation_m: number
+}
+
 interface Props {
   plan: PacingPlan | null
   missingInputs: string[]
   unitPref: UnitPreference
+  profilePoints: ProfilePt[]
 }
 
 function segmentLabel(startKm: number, endKm: number, unitPref: UnitPreference): string {
@@ -30,7 +36,7 @@ function rpeLabel(rpe: number): string {
   return 'max'
 }
 
-export function PacingSection({ plan, missingInputs, unitPref }: Props) {
+export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: Props) {
   const [assumptionsOpen, setAssumptionsOpen] = useState(false)
 
   if (missingInputs.length > 0) {
@@ -101,7 +107,8 @@ export function PacingSection({ plan, missingInputs, unitPref }: Props) {
       {/* Segment table */}
       <div className="border border-[#222222] mb-4">
         {/* Header row */}
-        <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-[#222222] bg-[#121212]">
+        <div className="grid grid-cols-[1fr_auto_auto_auto_auto] sm:grid-cols-[80px_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-[#222222] bg-[#121212]">
+          <div className="hidden sm:block" />
           <div className="label">Segment</div>
           <div className="label text-right hidden md:block">Grade</div>
           <div className="label text-right">Target</div>
@@ -109,16 +116,28 @@ export function PacingSection({ plan, missingInputs, unitPref }: Props) {
           <div className="label text-right">Est. time</div>
         </div>
 
-        {plan.segments.map((seg, i) => {
+        {(() => {
+          const elevs = profilePoints.map(p => p.elevation_m)
+          const globalMin = elevs.length ? Math.min(...elevs) : 0
+          const globalMax = elevs.length ? Math.max(...elevs) : 1
+          return plan.segments.map((seg, i) => {
           const isClimb = seg.type === 'climb'
           const isLast = i === plan.segments.length - 1
           return (
             <div
               key={i}
-              className={`grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 px-5 py-4 items-center
+              className={`grid grid-cols-[1fr_auto_auto_auto_auto] sm:grid-cols-[80px_1fr_auto_auto_auto_auto] gap-4 px-5 py-4 items-center
                 ${!isLast ? 'border-b border-[#222222]' : ''}
                 ${isClimb ? 'bg-[rgba(255,122,69,0.04)]' : ''}`}
             >
+              <SegmentSparkline
+                profilePoints={profilePoints}
+                startKm={seg.start_km}
+                endKm={seg.end_km}
+                type={seg.type}
+                globalMin={globalMin}
+                globalMax={globalMax}
+              />
               <div>
                 <div className="mono text-xs text-[#b8b8b8]">
                   {segmentLabel(seg.start_km, seg.end_km, unitPref)}
@@ -158,7 +177,8 @@ export function PacingSection({ plan, missingInputs, unitPref }: Props) {
               </div>
             </div>
           )
-        })}
+        })
+        })()}
       </div>
 
       {/* Assumptions panel (collapsible) */}
@@ -217,6 +237,65 @@ export function PacingSection({ plan, missingInputs, unitPref }: Props) {
         )}
       </div>
     </section>
+  )
+}
+
+const W = 80, H = 32, PAD_T = 3, PAD_B = 3
+
+function SegmentSparkline({
+  profilePoints,
+  startKm,
+  endKm,
+  type,
+  globalMin,
+  globalMax,
+}: {
+  profilePoints: ProfilePt[]
+  startKm: number
+  endKm: number
+  type: 'climb' | 'descent' | 'flat'
+  globalMin: number
+  globalMax: number
+}) {
+  const pts = profilePoints.filter(
+    p => p.distance_km >= startKm - 0.025 && p.distance_km <= endKm + 0.025,
+  )
+
+  const elevRange = globalMax - globalMin || 1
+  const toX = (km: number) => ((km - startKm) / (endKm - startKm)) * W
+  const toY = (elev: number) =>
+    PAD_T + ((globalMax - elev) / elevRange) * (H - PAD_T - PAD_B)
+
+  const stroke = type === 'climb' ? '#ff7a45' : '#505050'
+  const fill =
+    type === 'climb' ? 'rgba(255,122,69,0.14)' : 'rgba(80,80,80,0.18)'
+
+  if (pts.length < 2) {
+    const y = globalMax > globalMin ? toY((globalMin + globalMax) / 2) : H / 2
+    return (
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="hidden sm:block flex-shrink-0">
+        <line x1={0} y1={y} x2={W} y2={y} stroke={stroke} strokeWidth="1" />
+      </svg>
+    )
+  }
+
+  const coords = pts.map(p => [toX(p.distance_km), toY(p.elevation_m)] as [number, number])
+  const line = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const last = coords[coords.length - 1]
+  const first = coords[0]
+  const area = `${line} L${last[0].toFixed(1)},${H} L${first[0].toFixed(1)},${H} Z`
+
+  return (
+    <svg
+      width={W}
+      height={H}
+      viewBox={`0 0 ${W} ${H}`}
+      className="hidden sm:block flex-shrink-0"
+      style={{ overflow: 'hidden' }}
+    >
+      <path d={area} fill={fill} />
+      <path d={line} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
   )
 }
 

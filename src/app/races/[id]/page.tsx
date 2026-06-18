@@ -316,6 +316,7 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
         plan={pacingPlan}
         missingInputs={pacingMissing}
         unitPref={unitPref}
+        profilePoints={deterministic?.profile_points ?? []}
       />
 
       {/* Section 04 — Fueling */}
