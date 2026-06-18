@@ -18,9 +18,9 @@
   --color-warn: #ffb84d;
   --color-danger: #ff6b6b;
   --color-text-primary: #f5f5f5;
-  --color-text-secondary: #b8b8b8;
-  --color-text-tertiary: #707070;
-  --color-text-quaternary: #4a4a4a;
+  --color-text-secondary: #c8c8c8;
+  --color-text-tertiary: #9a9a9a;
+  --color-text-quaternary: #6e6e6e;
 }
 
 /* shadcn CSS variables — mapped to Recon palette, always dark */
@@ -34,9 +34,9 @@
   --primary: #ff7a45;
   --primary-foreground: #0a0a0a;
   --secondary: #181818;
-  --secondary-foreground: #b8b8b8;
+  --secondary-foreground: #c8c8c8;
   --muted: #181818;
-  --muted-foreground: #707070;
+  --muted-foreground: #9a9a9a;
   --accent: #ff7a45;
   --accent-foreground: #0a0a0a;
   --destructive: #ff6b6b;
@@ -49,7 +49,7 @@
   --sidebar-primary: #ff7a45;
   --sidebar-primary-foreground: #0a0a0a;
   --sidebar-accent: #181818;
-  --sidebar-accent-foreground: #b8b8b8;
+  --sidebar-accent-foreground: #c8c8c8;
   --sidebar-border: #222222;
   --sidebar-ring: #ff7a45;
 }
@@ -131,7 +131,7 @@ body {
   font-size: 10.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #707070;
+  color: #9a9a9a;
 }
 
 .label-strong {
@@ -140,7 +140,7 @@ body {
   font-size: 10.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #b8b8b8;
+  color: #c8c8c8;
 }
 
 .pulse {
@@ -179,7 +179,7 @@ body {
 }
 
 .link-muted {
-  color: #b8b8b8;
+  color: #c8c8c8;
   transition: color 100ms;
 }
 

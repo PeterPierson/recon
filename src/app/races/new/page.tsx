@@ -32,8 +32,8 @@ export default async function NewRacePage({
           <span>←</span>
           <span>Races</span>
         </Link>
-        <span className="text-[#4a4a4a]">/</span>
-        <span className="mono text-xs text-[#707070]">NEW RACE</span>
+        <span className="text-[#6e6e6e]">/</span>
+        <span className="mono text-xs text-[#9a9a9a]">NEW RACE</span>
       </div>
 
       <div className="mb-12">
@@ -41,7 +41,7 @@ export default async function NewRacePage({
         <h1 className="display mb-4 text-4xl font-light leading-[1.05] text-[#f5f5f5] md:text-5xl">
           Add a race.
         </h1>
-        <p className="leading-relaxed text-[#b8b8b8]">
+        <p className="leading-relaxed text-[#c8c8c8]">
           Fill in what you know. Distance and elevation are optional — you can add them later.
         </p>
       </div>
@@ -65,7 +65,7 @@ export default async function NewRacePage({
               type="text"
               required
               placeholder="e.g. 25 Hours of Frog Hollow"
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5]"
+              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5]"
             />
           </div>
 
@@ -92,7 +92,7 @@ export default async function NewRacePage({
               name="location"
               type="text"
               placeholder="e.g. Hurricane, UT"
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5]"
+              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5]"
             />
           </div>
 
@@ -110,7 +110,7 @@ export default async function NewRacePage({
                 min="0"
                 placeholder="0.0"
                 inputMode="decimal"
-                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5]"
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5]"
               />
             </div>
             <div className="px-5 py-4">
@@ -125,7 +125,7 @@ export default async function NewRacePage({
                 min="0"
                 placeholder="0"
                 inputMode="numeric"
-                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5]"
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5]"
               />
             </div>
           </div>
@@ -145,7 +145,7 @@ export default async function NewRacePage({
                 <option value="mtb" className="bg-[#181818]">MTB</option>
                 <option value="gravel" className="bg-[#181818]">Gravel</option>
               </select>
-              <span className="text-xs text-[#707070]">▾</span>
+              <span className="text-xs text-[#9a9a9a]">▾</span>
             </div>
           </div>
         </div>

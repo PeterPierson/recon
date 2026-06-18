@@ -35,7 +35,7 @@ export default async function ProfilePage({
         <h1 className="display mb-4 text-4xl font-light leading-[1.05] text-[#f5f5f5] md:text-5xl">
           Calibrate the engine.
         </h1>
-        <p className="leading-relaxed text-[#b8b8b8]">
+        <p className="leading-relaxed text-[#c8c8c8]">
           These numbers feed every calculation. Pacing, fueling, time estimates — all of it builds from here.
         </p>
       </div>
@@ -90,7 +90,7 @@ export default async function ProfilePage({
                 <span className="text-base text-[#f5f5f5]">Free</span>
               </div>
             </div>
-            <div className="mt-2 text-xs text-[#707070] md:ml-[152px]">
+            <div className="mt-2 text-xs text-[#9a9a9a] md:ml-[152px]">
               Upgrade for race-day mode, offline access, competitor scout
             </div>
           </div>
@@ -142,12 +142,12 @@ function ProfileField({
             placeholder={placeholder}
             readOnly={readOnly}
             inputMode={inputMode}
-            className="flex-1 min-w-0 bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] focus:text-[#f5f5f5] read-only:cursor-default read-only:text-[#b8b8b8]"
+            className="flex-1 min-w-0 bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] read-only:cursor-default read-only:text-[#c8c8c8]"
           />
         </div>
       </div>
       {detail && (
-        <div className="mt-2 text-xs text-[#707070] md:ml-[152px]">{detail}</div>
+        <div className="mt-2 text-xs text-[#9a9a9a] md:ml-[152px]">{detail}</div>
       )}
     </div>
   )
@@ -174,7 +174,7 @@ function ExperienceField({ current }: { current: string }) {
               </option>
             ))}
           </select>
-          <span className="text-xs text-[#707070] flex-shrink-0">▾</span>
+          <span className="text-xs text-[#9a9a9a] flex-shrink-0">▾</span>
         </div>
       </div>
     </div>
@@ -197,7 +197,7 @@ function UnitsField({ current }: { current: UnitPreference }) {
             <option value="imperial" className="bg-[#181818]">Imperial (mi · ft · lbs · °F)</option>
             <option value="metric" className="bg-[#181818]">Metric (km · m · kg · °C)</option>
           </select>
-          <span className="text-xs text-[#707070] flex-shrink-0">▾</span>
+          <span className="text-xs text-[#9a9a9a] flex-shrink-0">▾</span>
         </div>
       </div>
     </div>

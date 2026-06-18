@@ -34,11 +34,11 @@ export async function Header() {
         )}
 
         {/* Session indicator */}
-        <div className="mono hidden flex-shrink-0 items-center gap-3 text-xs text-[#707070] md:flex">
+        <div className="mono hidden flex-shrink-0 items-center gap-3 text-xs text-[#9a9a9a] md:flex">
           {user ? (
             <>
               <span className="pulse h-1.5 w-1.5 rounded-full bg-[#7dd87d]" />
-              <span className="text-[#b8b8b8]">{user.email?.split('@')[0]}</span>
+              <span className="text-[#c8c8c8]">{user.email?.split('@')[0]}</span>
               <form action={signOut}>
                 <button
                   type="submit"
@@ -72,7 +72,7 @@ function NavLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="link relative pb-1 text-sm whitespace-nowrap text-[#b8b8b8] transition-colors hover:text-[#f5f5f5]"
+      className="link relative pb-1 text-sm whitespace-nowrap text-[#c8c8c8] transition-colors hover:text-[#f5f5f5]"
     >
       {label}
     </Link>

@@ -22,14 +22,14 @@ export async function Footer() {
   return (
     <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#222222] bg-[#0a0a0a] px-6 py-2.5 md:px-8">
       <div className="mx-auto flex max-w-[1280px] items-center justify-between">
-        <div className="mono flex items-center gap-3 text-xs text-[#707070]">
+        <div className="mono flex items-center gap-3 text-xs text-[#9a9a9a]">
           <span>{raceCount} indexed</span>
-          <span className="hidden text-[#4a4a4a] md:inline">·</span>
+          <span className="hidden text-[#6e6e6e] md:inline">·</span>
           <span className="hidden md:inline">0 cached for offline</span>
         </div>
-        <div className="mono flex items-center gap-3 text-xs text-[#707070]">
+        <div className="mono flex items-center gap-3 text-xs text-[#9a9a9a]">
           <span>v0.1.0</span>
-          <span className="text-[#4a4a4a]">·</span>
+          <span className="text-[#6e6e6e]">·</span>
           <button className="link-muted">help</button>
         </div>
       </div>

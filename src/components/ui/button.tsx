@@ -13,9 +13,9 @@ const buttonVariants = cva(
           "border-[#ff7a45] text-[#ff7a45] hover:bg-[rgba(255,122,69,0.08)]",
         // Subtle: dim border, secondary text
         outline:
-          "border-[#2e2e2e] text-[#b8b8b8] hover:text-[#f5f5f5] hover:border-[#f5f5f5]",
+          "border-[#2e2e2e] text-[#c8c8c8] hover:text-[#f5f5f5] hover:border-[#f5f5f5]",
         ghost:
-          "border-transparent text-[#b8b8b8] hover:text-[#f5f5f5]",
+          "border-transparent text-[#c8c8c8] hover:text-[#f5f5f5]",
         destructive:
           "border-[#ff6b6b] text-[#ff6b6b] hover:bg-[rgba(255,107,107,0.08)]",
         link: "border-transparent text-[#ff7a45] underline-offset-4 hover:underline",

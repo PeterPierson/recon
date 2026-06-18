@@ -13,7 +13,7 @@ export default async function SignupPage({
       <div className="mb-10">
         <div className="label mb-4">Create account</div>
         <h1 className="display text-3xl font-light text-[#f5f5f5]">Start racing smarter.</h1>
-        <p className="mt-3 text-sm text-[#707070]">
+        <p className="mt-3 text-sm text-[#9a9a9a]">
           Free account. No credit card.
         </p>
       </div>
@@ -35,7 +35,7 @@ export default async function SignupPage({
             type="email"
             required
             autoComplete="email"
-            className="h-9 w-full border border-[#222222] bg-transparent px-3 py-2 text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#4a4a4a] focus:border-[#ff7a45]"
+            className="h-9 w-full border border-[#222222] bg-transparent px-3 py-2 text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#6e6e6e] focus:border-[#ff7a45]"
             placeholder="you@example.com"
           />
         </div>
@@ -51,7 +51,7 @@ export default async function SignupPage({
             required
             autoComplete="new-password"
             minLength={6}
-            className="h-9 w-full border border-[#222222] bg-transparent px-3 py-2 text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#4a4a4a] focus:border-[#ff7a45]"
+            className="h-9 w-full border border-[#222222] bg-transparent px-3 py-2 text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#6e6e6e] focus:border-[#ff7a45]"
             placeholder="Min 6 characters"
           />
         </div>
@@ -73,13 +73,13 @@ export default async function SignupPage({
       <form action={signInWithGoogle}>
         <button
           type="submit"
-          className="w-full border border-[#2e2e2e] px-4 py-2.5 text-sm text-[#b8b8b8] transition-colors hover:border-[#f5f5f5] hover:text-[#f5f5f5]"
+          className="w-full border border-[#2e2e2e] px-4 py-2.5 text-sm text-[#c8c8c8] transition-colors hover:border-[#f5f5f5] hover:text-[#f5f5f5]"
         >
           Continue with Google
         </button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-[#707070]">
+      <p className="mt-8 text-center text-sm text-[#9a9a9a]">
         Already have an account?{' '}
         <Link href="/auth/login" className="link-muted underline-thin">
           Sign in

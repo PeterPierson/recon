@@ -74,7 +74,7 @@ export default async function DashboardPage() {
             <h1 className="display mb-5 text-4xl font-light leading-[1.05] text-[#f5f5f5] md:text-5xl">
               No races on deck yet.
             </h1>
-            <p className="text-base leading-relaxed text-[#b8b8b8]">
+            <p className="text-base leading-relaxed text-[#c8c8c8]">
               Add your first race to start building your brief.
             </p>
           </>
@@ -110,7 +110,7 @@ export default async function DashboardPage() {
 
       {upcomingRaces.length === 0 ? (
         <div className="mb-16 border border-[#222222] px-6 py-12 text-center">
-          <p className="mb-6 text-[#707070]">
+          <p className="mb-6 text-[#9a9a9a]">
             Add your first race to start building your brief.
           </p>
           <Link
@@ -190,15 +190,15 @@ function RaceRow({
           <span className="label">{race.discipline?.toUpperCase() ?? 'RACE'}</span>
           {race.manual_entry && (
             <>
-              <span className="text-[#4a4a4a]">·</span>
-              <span className="mono text-[10px] text-[#707070]">manual</span>
+              <span className="text-[#6e6e6e]">·</span>
+              <span className="mono text-[10px] text-[#9a9a9a]">manual</span>
             </>
           )}
         </div>
         <div className="display mb-1.5 truncate text-lg font-medium text-[#f5f5f5] md:text-xl">
           {race.name}
         </div>
-        <div className="text-sm text-[#b8b8b8]">
+        <div className="text-sm text-[#c8c8c8]">
           {race.location && `${race.location} · `}
           <span className="mono">{formatDate(race.race_date)}</span>
         </div>
@@ -225,7 +225,7 @@ function RaceRow({
         )}
       </div>
 
-      <span className="row-arrow flex-shrink-0 text-xl text-[#4a4a4a]">→</span>
+      <span className="row-arrow flex-shrink-0 text-xl text-[#6e6e6e]">→</span>
     </div>
   )
 }
