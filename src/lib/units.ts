@@ -79,3 +79,9 @@ export function parseElevationToM(value: string, pref: UnitPreference): number |
   if (isNaN(n) || n < 0) return null
   return pref === 'imperial' ? ftToM(n) : n
 }
+
+export function displayFluid(ml: number | null, pref: UnitPreference): string {
+  if (ml === null) return '—'
+  if (pref === 'imperial') return `${Math.round(ml * 0.033814)} fl oz`
+  return `${Math.round(ml)} ml`
+}

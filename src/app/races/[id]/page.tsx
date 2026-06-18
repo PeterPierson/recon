@@ -7,8 +7,14 @@ import { CourseMetrics } from '@/components/race/CourseMetrics'
 import { ElevationChart } from '@/components/race/ElevationChart'
 import { CriticalSections } from '@/components/race/CriticalSections'
 import { AnalyzeButton } from '@/components/race/AnalyzeButton'
+import { PacingSection } from '@/components/race/PacingSection'
+import { FuelingSection } from '@/components/race/FuelingSection'
+import { computePacing } from '@/lib/pacing/engine'
+import { computeFueling } from '@/lib/fueling/engine'
 import type { AiClaim } from '@/lib/ai/validate'
 import type { ProfilePoint, ClimbData, DescentData } from '@/lib/gpx/parse'
+import type { PacingPlan } from '@/lib/pacing/types'
+import type { FuelingPlan } from '@/lib/fueling/types'
 
 interface DeterministicData {
   distance_km: number
@@ -42,6 +48,22 @@ function raceRefCode(discipline: string | null, id: string): string {
   return `${prefix}-${id.slice(0, 6).toUpperCase()}`
 }
 
+// Deterministic signature of inputs that affect pacing/fueling
+function inputSignature(
+  gpxUrl: string | null,
+  weightKg: number | null,
+  ftp: number | null,
+  experienceLevel: string | null,
+  discipline: string | null,
+): string {
+  const str = [gpxUrl ?? '', weightKg ?? '', ftp ?? '', experienceLevel ?? '', discipline ?? ''].join('|')
+  let h = 5381
+  for (let i = 0; i < str.length; i++) {
+    h = (((h << 5) + h) ^ str.charCodeAt(i)) >>> 0
+  }
+  return h.toString(16)
+}
+
 export default async function RaceBriefPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
@@ -65,7 +87,7 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       .maybeSingle(),
     supabase
       .from('profiles')
-      .select('unit_preference')
+      .select('unit_preference, weight_kg, ftp, experience_level')
       .eq('id', user.id)
       .single(),
   ])
@@ -83,6 +105,79 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
   const deterministic = courseJson?.deterministic ?? null
   const aiClaims: AiClaim[] = courseJson?.ai_claims ?? []
   const hasAnalysis = aiClaims.length > 0
+
+  // ── Pacing + fueling ──────────────────────────────────────────────────────
+
+  const hasGpx = !!race.gpx_url && !!deterministic
+  const hasWeight = profile?.weight_kg != null
+  const hasPower = profile?.ftp != null || profile?.experience_level != null
+
+  let pacingPlan: PacingPlan | null = null
+  let fuelingPlan: FuelingPlan | null = null
+  let pacingMissing: string[] = []
+
+  if (!hasGpx) {
+    pacingMissing = ['gpx']
+  } else if (!hasWeight && !hasPower) {
+    pacingMissing = ['FTP (or experience level)', 'weight']
+  } else if (!hasWeight) {
+    pacingMissing = ['weight']
+  } else if (!hasPower) {
+    pacingMissing = ['FTP or experience level']
+  } else {
+    // Compute pacing
+    const plan = computePacing({
+      distance_km: deterministic!.distance_km,
+      climbs: deterministic!.climbs,
+      descents: deterministic!.descents,
+      profile_points: deterministic!.profile_points,
+      ftp: profile!.ftp ?? null,
+      weight_kg: profile!.weight_kg!,
+      experience_level: profile!.experience_level ?? null,
+      discipline: race.discipline ?? 'MTB',
+    })
+
+    const sig = inputSignature(
+      race.gpx_url,
+      profile!.weight_kg,
+      profile!.ftp ?? null,
+      profile!.experience_level ?? null,
+      race.discipline,
+    )
+    plan.input_signature = sig
+    pacingPlan = plan
+
+    // Compute fueling
+    const fuel = computeFueling({
+      duration_low_s: plan.total_time_low_s,
+      duration_mid_s: plan.total_time_mid_s,
+      duration_high_s: plan.total_time_high_s,
+      weight_kg: profile!.weight_kg!,
+      segments: plan.segments.map(s => ({
+        start_km: s.start_km,
+        end_km: s.end_km,
+        estimated_time_s: s.estimated_time_s,
+      })),
+      total_distance_km: deterministic!.distance_km,
+    })
+    fuel.input_signature = sig
+    fuelingPlan = fuel
+
+    // Persist only when inputs changed
+    const storedSig = (brief?.pacing_strategy_json as { input_signature?: string } | null)
+      ?.input_signature
+    if (storedSig !== sig && brief?.id) {
+      const now = new Date().toISOString()
+      await supabase
+        .from('race_briefs')
+        .update({
+          pacing_strategy_json: plan as unknown as import('@/lib/database.types').Json,
+          fueling_plan_json: fuel as unknown as import('@/lib/database.types').Json,
+          last_refreshed_at: now,
+        })
+        .eq('id', brief.id)
+    }
+  }
 
   return (
     <div>
@@ -215,6 +310,20 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
           />
         </section>
       )}
+
+      {/* Section 03 — Pacing */}
+      <PacingSection
+        plan={pacingPlan}
+        missingInputs={pacingMissing}
+        unitPref={unitPref}
+      />
+
+      {/* Section 04 — Fueling */}
+      <FuelingSection
+        plan={fuelingPlan}
+        noPacing={pacingPlan === null && pacingMissing.length === 0}
+        unitPref={unitPref}
+      />
     </div>
   )
 }
