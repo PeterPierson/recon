@@ -26,6 +26,8 @@ export interface ParsedCourse {
   distance_km: number
   elevation_gain_m: number
   max_grade_pct: number
+  start_lat: number
+  start_lon: number
   profile_points: ProfilePoint[]
   climbs: ClimbData[]
   descents: DescentData[]
@@ -141,6 +143,8 @@ export function parseGpx(xmlContent: string): ParsedCourse {
     throw new Error('GPX file must contain at least one track with 2+ points')
   }
 
+  const startLat = track.points[0].lat
+  const startLon = track.points[0].lon
   const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: track.points[0].ele ?? 0 }]
   let cumulativeM = 0
   for (let i = 1; i < track.points.length; i++) {
@@ -216,6 +220,8 @@ export function parseGpx(xmlContent: string): ParsedCourse {
     distance_km: Math.round(totalKm * 100) / 100,
     elevation_gain_m: Math.round(elevGainM),
     max_grade_pct: Math.round(maxGrade * 10) / 10,
+    start_lat: startLat,
+    start_lon: startLon,
     profile_points: profilePoints,
     climbs,
     descents,

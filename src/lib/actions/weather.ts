@@ -1,0 +1,156 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
+import { createClient } from '@/lib/supabase/server'
+import { getForecast, getNormals } from '@/lib/weather/provider'
+import { geocodeLocation } from '@/lib/weather/geocode'
+import { interpretWeatherWithAI } from '@/lib/ai/weather-analysis'
+import type { WeatherData, LatLon } from '@/lib/weather/types'
+import type { Json } from '@/lib/database.types'
+
+const FORECAST_HORIZON_DAYS = 14
+const FORECAST_STALE_H = 8
+const NORMALS_STALE_DAYS = 7
+
+function daysUntilRace(raceDateStr: string): number {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const race = new Date(raceDateStr)
+  race.setHours(0, 0, 0, 0)
+  return Math.ceil((race.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+}
+
+function isWithinHorizon(raceDateStr: string): boolean {
+  const d = daysUntilRace(raceDateStr)
+  return d >= 0 && d <= FORECAST_HORIZON_DAYS
+}
+
+function isForecastStale(fetchedAt: string): boolean {
+  const ageH = (Date.now() - new Date(fetchedAt).getTime()) / (1000 * 60 * 60)
+  return ageH > FORECAST_STALE_H
+}
+
+function isNormalsStale(fetchedAt: string): boolean {
+  const ageDays = (Date.now() - new Date(fetchedAt).getTime()) / (1000 * 60 * 60 * 24)
+  return ageDays > NORMALS_STALE_DAYS
+}
+
+function shouldRefetch(stored: WeatherData | null, raceDateStr: string): boolean {
+  if (!stored) return true
+
+  const withinHorizon = isWithinHorizon(raceDateStr)
+
+  // Boundary crossing: was normals, now within forecast horizon → re-fetch
+  if (stored.type === 'normals' && withinHorizon) return true
+
+  if (stored.type === 'forecast') return isForecastStale(stored.fetched_at)
+  if (stored.type === 'normals') return isNormalsStale(stored.fetched_at)
+
+  return true
+}
+
+export async function fetchWeatherAction(raceId: string): Promise<{ success?: boolean; error?: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) redirect('/auth/login')
+
+  const [{ data: race }, { data: brief }] = await Promise.all([
+    supabase
+      .from('races')
+      .select('id, user_id, race_date, location, gpx_url')
+      .eq('id', raceId)
+      .eq('user_id', user.id)
+      .single(),
+    supabase
+      .from('race_briefs')
+      .select('id, weather_json, course_analysis_json, pacing_strategy_json')
+      .eq('race_id', raceId)
+      .maybeSingle(),
+  ])
+
+  if (!race) return { error: 'Race not found.' }
+  if (!race.race_date) return { error: 'Race date is required for weather.' }
+
+  const storedWeather = brief?.weather_json as WeatherData | null
+
+  if (!shouldRefetch(storedWeather, race.race_date)) {
+    return { success: true }
+  }
+
+  // Resolve coordinates
+  let coords: LatLon | null = null
+  let locationSource: 'gpx' | 'geocoded' = 'geocoded'
+
+  const courseJson = brief?.course_analysis_json as Record<string, unknown> | null
+  const deterministic = courseJson?.deterministic as Record<string, unknown> | undefined
+  if (
+    deterministic &&
+    typeof deterministic.start_lat === 'number' &&
+    typeof deterministic.start_lon === 'number'
+  ) {
+    coords = { lat: deterministic.start_lat, lon: deterministic.start_lon }
+    locationSource = 'gpx'
+  } else if (race.location) {
+    coords = await geocodeLocation(race.location)
+    locationSource = 'geocoded'
+  }
+
+  if (!coords) {
+    return { error: 'Cannot determine race location. Upload a GPX file or add a specific location (City, State).' }
+  }
+
+  const withinHorizon = isWithinHorizon(race.race_date)
+  const now = new Date().toISOString()
+  let weatherData: WeatherData
+
+  try {
+    if (withinHorizon) {
+      const forecast = await getForecast(coords.lat, coords.lon, race.race_date)
+
+      // AI interpretation: only when real forecast exists
+      const pacing = brief?.pacing_strategy_json as Record<string, unknown> | null
+      const segments = (pacing?.segments as unknown[]) ?? []
+      const aiClaims = await interpretWeatherWithAI(forecast, segments)
+      if (aiClaims.length > 0) {
+        forecast.ai_interpretation = aiClaims
+      }
+
+      weatherData = {
+        type: 'forecast',
+        fetched_at: now,
+        lat: coords.lat,
+        lon: coords.lon,
+        location_source: locationSource,
+        forecast,
+      }
+    } else {
+      const normals = await getNormals(coords.lat, coords.lon, race.race_date)
+      weatherData = {
+        type: 'normals',
+        fetched_at: now,
+        lat: coords.lat,
+        lon: coords.lon,
+        location_source: locationSource,
+        normals,
+      }
+    }
+  } catch (err) {
+    return { error: `Weather fetch failed: ${err instanceof Error ? err.message : String(err)}` }
+  }
+
+  if (!brief) return { error: 'No brief record found — upload a GPX first.' }
+
+  const { error: updateErr } = await supabase
+    .from('race_briefs')
+    .update({ weather_json: weatherData as unknown as Json, last_refreshed_at: now })
+    .eq('id', brief.id)
+
+  if (updateErr) return { error: `Failed to save weather: ${updateErr.message}` }
+
+  revalidatePath(`/races/${raceId}`)
+  return { success: true }
+}

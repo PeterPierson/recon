@@ -48,6 +48,8 @@ export async function processGpxAction(raceId: string, storagePath: string) {
     distance_km: parsed.distance_km,
     elevation_gain_m: parsed.elevation_gain_m,
     max_grade_pct: parsed.max_grade_pct,
+    start_lat: parsed.start_lat,
+    start_lon: parsed.start_lon,
     profile_points: parsed.profile_points as unknown as Json,
     climbs: parsed.climbs as unknown as Json,
     descents: parsed.descents as unknown as Json,

@@ -9,17 +9,25 @@ import { CriticalSections } from '@/components/race/CriticalSections'
 import { AnalyzeButton } from '@/components/race/AnalyzeButton'
 import { PacingSection } from '@/components/race/PacingSection'
 import { FuelingSection } from '@/components/race/FuelingSection'
+import { WeatherSection } from '@/components/race/WeatherSection'
+import { ChecklistSection } from '@/components/race/ChecklistSection'
 import { computePacing } from '@/lib/pacing/engine'
 import { computeFueling } from '@/lib/fueling/engine'
+import { generateChecklist, mergeChecklist } from '@/lib/checklist/engine'
 import type { AiClaim } from '@/lib/ai/validate'
 import type { ProfilePoint, ClimbData, DescentData } from '@/lib/gpx/parse'
 import type { PacingPlan } from '@/lib/pacing/types'
 import type { FuelingPlan } from '@/lib/fueling/types'
+import type { WeatherData } from '@/lib/weather/types'
+import type { ChecklistData } from '@/lib/checklist/types'
+import type { Json } from '@/lib/database.types'
 
 interface DeterministicData {
   distance_km: number
   elevation_gain_m: number
   max_grade_pct: number
+  start_lat?: number
+  start_lon?: number
   profile_points: ProfilePoint[]
   climbs: ClimbData[]
   descents: DescentData[]
@@ -171,13 +179,44 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       await supabase
         .from('race_briefs')
         .update({
-          pacing_strategy_json: plan as unknown as import('@/lib/database.types').Json,
-          fueling_plan_json: fuel as unknown as import('@/lib/database.types').Json,
+          pacing_strategy_json: plan as unknown as Json,
+          fueling_plan_json: fuel as unknown as Json,
           last_refreshed_at: now,
         })
         .eq('id', brief.id)
     }
   }
+
+  // ── Weather + checklist ───────────────────────────────────────────────────
+
+  const weatherData = (brief?.weather_json as WeatherData | null) ?? null
+
+  let checklistData: ChecklistData | null = null
+  if (fuelingPlan && brief?.id) {
+    const freshChecklist = generateChecklist(fuelingPlan, weatherData, race.discipline ?? 'mtb')
+    const storedChecklist = (brief.checklist_json as ChecklistData | null)
+
+    if (
+      storedChecklist &&
+      storedChecklist.input_signature === freshChecklist.input_signature
+    ) {
+      checklistData = storedChecklist
+    } else {
+      // Regenerate but preserve checked/custom state if any
+      checklistData = storedChecklist
+        ? mergeChecklist(freshChecklist, storedChecklist)
+        : freshChecklist
+
+      await supabase
+        .from('race_briefs')
+        .update({ checklist_json: checklistData as unknown as Json })
+        .eq('id', brief.id)
+    }
+  }
+
+  const carbPerKg = fuelingPlan
+    ? fuelingPlan.pre_race_meal.carb_high_g / fuelingPlan.pre_race_meal.weight_kg
+    : 4
 
   return (
     <div>
@@ -325,6 +364,49 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
         noPacing={pacingPlan === null && pacingMissing.length === 0}
         unitPref={unitPref}
       />
+
+      {/* Section 05 — Weather */}
+      <WeatherSection
+        raceId={race.id}
+        weather={weatherData}
+        unitPref={unitPref}
+        briefId={brief?.id ?? null}
+      />
+
+      {/* Section 06 — Checklist */}
+      {checklistData && brief?.id ? (
+        <ChecklistSection
+          briefId={brief.id}
+          checklist={checklistData}
+          carbPerKg={carbPerKg}
+        />
+      ) : (
+        <section className="mb-12">
+          <div className="mb-5">
+            <div className="mb-2 flex items-center gap-4">
+              <span className="mono text-xs text-[#707070]">06</span>
+              <h2 className="display text-2xl font-light text-[#f5f5f5]">Race-day checklist</h2>
+            </div>
+          </div>
+          <div className="border border-[#222222] p-6">
+            <p className="text-sm text-[#707070]">
+              Upload a GPX and set your profile (weight, FTP or experience level) to generate the race-day checklist.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* PDF download + bottom actions */}
+      <div className="mt-8 flex flex-wrap items-center gap-6 border-t border-[#222222] pt-8 text-sm">
+        <a
+          href={`/races/${race.id}/brief.pdf`}
+          download
+          className="mono text-[#ff7a45] flex items-center gap-2 hover:opacity-80 transition-opacity"
+        >
+          <span>↓</span>
+          <span>Download PDF brief</span>
+        </a>
+      </div>
     </div>
   )
 }
