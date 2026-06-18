@@ -1,0 +1,223 @@
+import GpxParser from 'gpxparser'
+
+export interface ProfilePoint {
+  distance_km: number
+  elevation_m: number
+}
+
+export interface ClimbData {
+  start_km: number
+  end_km: number
+  gain_m: number
+  length_km: number
+  avg_grade_pct: number
+  label?: string
+}
+
+export interface DescentData {
+  start_km: number
+  end_km: number
+  drop_m: number
+  length_km: number
+  avg_grade_pct: number
+}
+
+export interface ParsedCourse {
+  distance_km: number
+  elevation_gain_m: number
+  max_grade_pct: number
+  profile_points: ProfilePoint[]
+  climbs: ClimbData[]
+  descents: DescentData[]
+}
+
+const RESAMPLE_M = 50
+const SMOOTH_WINDOW = 5
+const CLIMB_GRADE_PCT = 3
+const DESCENT_GRADE_PCT = -3
+const MIN_SEGMENT_M = 500
+
+interface RawPoint {
+  distanceM: number
+  elevationM: number
+}
+
+function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function resample(rawPoints: RawPoint[], intervalM: number): RawPoint[] {
+  if (rawPoints.length < 2) return rawPoints
+  const totalM = rawPoints[rawPoints.length - 1].distanceM
+  const result: RawPoint[] = []
+  let rawIdx = 0
+
+  for (let targetM = 0; targetM <= totalM; targetM += intervalM) {
+    while (rawIdx < rawPoints.length - 2 && rawPoints[rawIdx + 1].distanceM <= targetM) {
+      rawIdx++
+    }
+    const p0 = rawPoints[rawIdx]
+    const p1 = rawPoints[rawIdx + 1]
+    if (p1 === undefined) {
+      result.push({ distanceM: targetM, elevationM: p0.elevationM })
+    } else {
+      const span = p1.distanceM - p0.distanceM
+      const t = span === 0 ? 0 : (targetM - p0.distanceM) / span
+      result.push({
+        distanceM: targetM,
+        elevationM: p0.elevationM + t * (p1.elevationM - p0.elevationM),
+      })
+    }
+  }
+  return result
+}
+
+function movingAverage(points: RawPoint[], window: number): RawPoint[] {
+  const half = Math.floor(window / 2)
+  return points.map((p, i) => {
+    const from = Math.max(0, i - half)
+    const to = Math.min(points.length - 1, i + half)
+    let sum = 0
+    for (let j = from; j <= to; j++) sum += points[j].elevationM
+    return { distanceM: p.distanceM, elevationM: sum / (to - from + 1) }
+  })
+}
+
+function computeGrades(points: RawPoint[], intervalM: number): number[] {
+  const grades: number[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const rise = points[i + 1].elevationM - points[i].elevationM
+    grades.push((rise / intervalM) * 100)
+  }
+  return grades
+}
+
+interface SegmentRange {
+  startGradeIdx: number
+  endGradeIdx: number
+}
+
+function findSegments(
+  grades: number[],
+  threshold: number,
+  minLengthM: number,
+  intervalM: number,
+  direction: 'up' | 'down',
+): SegmentRange[] {
+  const passes = (g: number) => (direction === 'up' ? g >= threshold : g <= threshold)
+  const minIntervals = Math.ceil(minLengthM / intervalM)
+  const result: SegmentRange[] = []
+  let start: number | null = null
+
+  for (let i = 0; i < grades.length; i++) {
+    if (passes(grades[i])) {
+      if (start === null) start = i
+    } else {
+      if (start !== null) {
+        if (i - start >= minIntervals) result.push({ startGradeIdx: start, endGradeIdx: i - 1 })
+        start = null
+      }
+    }
+  }
+  if (start !== null && grades.length - start >= minIntervals) {
+    result.push({ startGradeIdx: start, endGradeIdx: grades.length - 1 })
+  }
+  return result
+}
+
+export function parseGpx(xmlContent: string): ParsedCourse {
+  const parser = new GpxParser()
+  parser.parse(xmlContent)
+
+  const track = parser.tracks[0]
+  if (!track || track.points.length < 2) {
+    throw new Error('GPX file must contain at least one track with 2+ points')
+  }
+
+  const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: track.points[0].ele ?? 0 }]
+  let cumulativeM = 0
+  for (let i = 1; i < track.points.length; i++) {
+    const prev = track.points[i - 1]
+    const curr = track.points[i]
+    cumulativeM += haversineM(prev.lat, prev.lon, curr.lat, curr.lon)
+    rawPoints.push({ distanceM: cumulativeM, elevationM: curr.ele ?? 0 })
+  }
+
+  const resampled = resample(rawPoints, RESAMPLE_M)
+  const smoothed = movingAverage(resampled, SMOOTH_WINDOW)
+  const grades = computeGrades(smoothed, RESAMPLE_M)
+
+  let elevGainM = 0
+  for (let i = 0; i < smoothed.length - 1; i++) {
+    const delta = smoothed[i + 1].elevationM - smoothed[i].elevationM
+    if (delta > 0) elevGainM += delta
+  }
+
+  const maxGrade = grades.reduce((max, g) => Math.max(max, Math.abs(g)), 0)
+  const totalKm = smoothed[smoothed.length - 1].distanceM / 1000
+
+  const profilePoints: ProfilePoint[] = smoothed.map((p) => ({
+    distance_km: Math.round(p.distanceM / 10) / 100,
+    elevation_m: Math.round(p.elevationM),
+  }))
+
+  const climbSegs = findSegments(grades, CLIMB_GRADE_PCT, MIN_SEGMENT_M, RESAMPLE_M, 'up')
+  const climbs: ClimbData[] = climbSegs.map((s) => {
+    const sp = smoothed[s.startGradeIdx]
+    const ep = smoothed[s.endGradeIdx + 1]
+    const gainM = ep.elevationM - sp.elevationM
+    const lengthM = ep.distanceM - sp.distanceM
+    return {
+      start_km: Math.round(sp.distanceM / 10) / 100,
+      end_km: Math.round(ep.distanceM / 10) / 100,
+      gain_m: Math.round(gainM),
+      length_km: Math.round((lengthM / 1000) * 100) / 100,
+      avg_grade_pct: Math.round((gainM / lengthM) * 100 * 10) / 10,
+    }
+  })
+
+  if (climbs.length > 0) {
+    const longestIdx = climbs.reduce((mi, c, i, a) => (c.length_km > a[mi].length_km ? i : mi), 0)
+    const steepestIdx = climbs.reduce(
+      (mi, c, i, a) => (c.avg_grade_pct > a[mi].avg_grade_pct ? i : mi),
+      0,
+    )
+    if (longestIdx === steepestIdx) {
+      climbs[longestIdx].label = 'longest · steepest'
+    } else {
+      climbs[longestIdx].label = 'longest'
+      climbs[steepestIdx].label = 'steepest'
+    }
+  }
+
+  const descentSegs = findSegments(grades, DESCENT_GRADE_PCT, MIN_SEGMENT_M, RESAMPLE_M, 'down')
+  const descents: DescentData[] = descentSegs.map((s) => {
+    const sp = smoothed[s.startGradeIdx]
+    const ep = smoothed[s.endGradeIdx + 1]
+    const dropM = sp.elevationM - ep.elevationM
+    const lengthM = ep.distanceM - sp.distanceM
+    return {
+      start_km: Math.round(sp.distanceM / 10) / 100,
+      end_km: Math.round(ep.distanceM / 10) / 100,
+      drop_m: Math.round(dropM),
+      length_km: Math.round((lengthM / 1000) * 100) / 100,
+      avg_grade_pct: Math.round((-dropM / lengthM) * 100 * 10) / 10,
+    }
+  })
+
+  return {
+    distance_km: Math.round(totalKm * 100) / 100,
+    elevation_gain_m: Math.round(elevGainM),
+    max_grade_pct: Math.round(maxGrade * 10) / 10,
+    profile_points: profilePoints,
+    climbs,
+    descents,
+  }
+}

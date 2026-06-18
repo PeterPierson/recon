@@ -182,7 +182,8 @@ function RaceRow({
   const days = daysUntil(race.race_date)
 
   return (
-    <div
+    <Link
+      href={`/races/${race.id}`}
       className={`row-hover flex w-full items-center gap-6 px-6 py-6 text-left ${!last ? 'border-b border-[#222222]' : ''}`}
     >
       <div className="min-w-0 flex-1">
@@ -226,7 +227,7 @@ function RaceRow({
       </div>
 
       <span className="row-arrow flex-shrink-0 text-xl text-[#6e6e6e]">→</span>
-    </div>
+    </Link>
   )
 }
 
