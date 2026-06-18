@@ -173,10 +173,10 @@ src/
 
 | Phase | Description | Status |
 |-------|-------------|--------|
-| 1 | Skeleton – Auth, dashboard, profile, manual race entry, units toggle | ⏳ Current |
-| 2 | GPX + course analysis – Upload, parse, elevation chart, AI analysis | 🔜 |
-| 3 | URL fetcher – Smart AI extraction, GPX auto‑download | 🔜 |
-| 4 | Personalisation – Pacing, fuelling (grounded with sources) | 🔜 |
+| 1 | Skeleton – Auth, dashboard, profile, manual race entry, units toggle | ✅ Done |
+| 2 | GPX + course analysis – Upload, parse, elevation chart, AI analysis | ✅ Done |
+| 3 | URL fetcher – Smart AI extraction, GPX auto‑download | ✅ Done |
+| 4 | Personalisation – Pacing, fuelling (grounded with sources) | ⏳ Current |
 | 5 | Weather + checklist + PDF export | 🔜 |
 | 6 | Polish + PWA basics – Mobile responsive, loading/empty states | 🔜 |
 | 7 | Premium foundations – Stripe, paywall, season planner | 🔜 |
@@ -200,7 +200,7 @@ src/
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/[your-username]/recon.git
+   git clone https://github.com/PeterPierson/recon.git
    cd recon
    ```
 
@@ -251,7 +251,7 @@ These are Tier 3 features and are parked until v1+ ships.
 
 ## Credits
 
-Built by [Peter](https://github.com/[your-username]) – Utah high school MTB racer, 4th at state championship XC, training for the 25‑Hour MTB endurance race at Frog Hollow.
+Built by [Peter](https://github.com/PeterPierson) – Utah high school MTB racer, 4th at state championship XC, training for the 25‑Hour MTB endurance race at Frog Hollow.
 
 ---
 
