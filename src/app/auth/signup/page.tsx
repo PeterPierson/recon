@@ -62,6 +62,16 @@ export default async function SignupPage({
         >
           Create account
         </button>
+        <p className="mt-3 text-center text-xs text-[#707070]">
+          By creating an account you agree to our{' '}
+          <Link href="/terms" className="text-[#9a9a9a] underline underline-offset-4 decoration-[#2e2e2e] hover:text-[#ff7a45] hover:decoration-[#ff7a45] transition-colors">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="text-[#9a9a9a] underline underline-offset-4 decoration-[#2e2e2e] hover:text-[#ff7a45] hover:decoration-[#ff7a45] transition-colors">
+            Privacy Policy
+          </Link>.
+        </p>
       </form>
 
       <div className="my-6 flex items-center gap-4">

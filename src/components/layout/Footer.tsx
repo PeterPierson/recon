@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 
 export async function Footer() {
@@ -31,6 +32,10 @@ export async function Footer() {
           <span>v0.1.0</span>
           <span className="text-[#6e6e6e]">·</span>
           <button className="link-muted">help</button>
+          <span className="text-[#6e6e6e]">·</span>
+          <Link href="/terms" className="link-muted">terms</Link>
+          <span className="text-[#6e6e6e]">·</span>
+          <Link href="/privacy" className="link-muted">privacy</Link>
         </div>
       </div>
     </footer>
