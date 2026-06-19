@@ -58,7 +58,7 @@ export function AnalyzeButton({ raceId, existingDescription, hasExistingAnalysis
         <button
           onClick={handleAnalyze}
           disabled={isPending}
-          className="mono border border-[#ff7a45] px-5 py-2 text-xs uppercase tracking-wider text-[#ff7a45] transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+          className="mono border border-[#ff7a45] px-5 py-2 min-h-[44px] text-xs uppercase tracking-wider text-[#ff7a45] transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isPending
             ? 'Analyzing…'

@@ -92,6 +92,8 @@ export interface ConfirmImportInput {
   sourceUrl: string
   importJson: ExtractionResult
   gpxDownloadUrl: string | null
+  lapCount?: number | null
+  lapMode?: 'per_lap' | 'total' | null
 }
 
 export async function confirmImportAction(
@@ -114,6 +116,8 @@ export async function confirmImportAction(
     discipline: input.discipline,
     raceDescription: input.raceDescription,
     sourceUrl: input.sourceUrl,
+    lapCount: input.lapCount ?? null,
+    lapMode: input.lapMode ?? null,
   })
 
   if ('error' in createResult) return { error: createResult.error }

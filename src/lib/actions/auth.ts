@@ -43,7 +43,7 @@ export async function signUpWithEmail(formData: FormData) {
     redirect('/auth/login?message=Check+your+email+to+confirm+your+account')
   }
 
-  redirect('/dashboard')
+  redirect('/onboarding')
 }
 
 export async function signInWithGoogle() {

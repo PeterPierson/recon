@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import { formatTotalTime, formatDuration } from '@/lib/pacing/engine'
-import { displayFluid, kmToMi } from '@/lib/units'
+import { displayFluid, displayDistance, type UnitPreference } from '@/lib/units'
 import type { FuelingPlan } from '@/lib/fueling/types'
-import type { UnitPreference } from '@/lib/units'
 
 interface Props {
   plan: FuelingPlan | null
@@ -40,8 +39,8 @@ export function FuelingSection({ plan, noPacing, unitPref }: Props) {
       />
 
       {/* Per-hour targets */}
-      <div className="border border-[#222222] mb-4">
-        <div className="grid grid-cols-3 divide-x divide-[#222222]">
+      <div className="border border-[#222222] mb-4 overflow-x-auto">
+        <div className="grid grid-cols-3 divide-x divide-[#222222] min-w-[360px]">
           <FuelStat
             label="Carbohydrate"
             value={`${h.carb_low_g} – ${h.carb_high_g}`}
@@ -89,9 +88,8 @@ export function FuelingSection({ plan, noPacing, unitPref }: Props) {
           </div>
           {timeline.map((entry, i) => {
             const isLast = i === timeline.length - 1
-            const distLabel = unitPref === 'imperial'
-              ? `MI ${kmToMi(entry.distance_km).toFixed(1)}`
-              : `KM ${entry.distance_km.toFixed(1)}`
+            const unit = unitPref === 'imperial' ? 'MI' : 'KM'
+            const distLabel = `${unit} ${displayDistance(entry.distance_km, unitPref).replace(/ mi| km/, '')}`
             return (
               <div
                 key={i}

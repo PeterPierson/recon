@@ -32,29 +32,40 @@ export default async function DashboardPage() {
     redirect('/auth/login')
   }
 
-  const { data: races } = await supabase
-    .from('races')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('race_date', { ascending: true, nullsFirst: false })
-
-  const { data: profile } = await supabase
+  const { data: profileRaw } = await supabase
     .from('profiles')
-    .select('unit_preference')
+    .select('unit_preference, onboarding_complete')
     .eq('id', user.id)
     .single()
 
+  const profile = profileRaw as { unit_preference?: string | null; onboarding_complete?: boolean | null } | null
+
+  if (!profile?.onboarding_complete) {
+    redirect('/onboarding')
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const racesQuery = supabase.from('races') as any
+  const [{ data: races }, { count: archivedCount }] = await Promise.all([
+    racesQuery
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .order('race_date', { ascending: true, nullsFirst: false }),
+    (supabase.from('races') as any)
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('status', 'archived'),
+  ])
+
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
 
-  // TODO (Phase 9): filter out archived races by default once races.status column exists.
-  // Add .eq('status', 'active') to the query above, and a toggle to show archived ones.
-  // Currently all races show; archived races are a Phase 9 concept (see 001_initial_schema.sql).
-
-  const upcomingRaces = (races ?? []).filter((r) => {
+  const typedRaces = (races ?? []) as Race[]
+  const upcomingRaces = typedRaces.filter((r) => {
     if (!r.race_date) return true
     return (daysUntil(r.race_date) ?? 1) >= 0
   })
-  const pastRaces = (races ?? []).filter((r) => {
+  const pastRaces = typedRaces.filter((r) => {
     if (!r.race_date) return false
     return (daysUntil(r.race_date) ?? 1) < 0
   })
@@ -138,7 +149,7 @@ export default async function DashboardPage() {
         </div>
       ) : (
         <div className="mb-16 border border-[#222222]">
-          {upcomingRaces.map((race, i) => (
+          {upcomingRaces.map((race: Race, i: number) => (
             <RaceRow
               key={race.id}
               race={race}
@@ -159,7 +170,7 @@ export default async function DashboardPage() {
             </h2>
           </div>
           <div className="mb-16 border border-[#222222]">
-            {pastRaces.map((race, i) => (
+            {pastRaces.map((race: Race, i: number) => (
               <RaceRow
                 key={race.id}
                 race={race}
@@ -188,6 +199,17 @@ export default async function DashboardPage() {
           <span className="text-lg leading-none">+</span>
           <span>Add manually</span>
         </Link>
+        {archivedCount > 0 && (
+          <>
+            <span className="text-[#4a4a4a]">·</span>
+            <Link
+              href="/races/archived"
+              className="mono text-xs text-[#4a4a4a] transition-colors hover:text-[#707070]"
+            >
+              {archivedCount} archived
+            </Link>
+          </>
+        )}
       </div>
     </div>
   )

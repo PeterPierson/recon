@@ -89,7 +89,7 @@ function UrlInputPhase({
         <button
           onClick={handleFetch}
           disabled={isLoading || !url.trim()}
-          className="border border-[#ff7a45] px-6 py-2.5 text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
+          className="border border-[#ff7a45] px-6 py-2.5 min-h-[44px] text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {fetchPhase === 'fetching'
             ? 'Fetching page…'
@@ -153,6 +153,7 @@ function ReviewPhase({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [formError, setFormError] = useState<string | null>(null)
+  const [lapMode, setLapMode] = useState<'total' | 'per_lap'>('total')
 
   const { fields, distance_km, elevation_gain_m, gpxDirectUrl, thirdPartyViewer, pageText, sourceUrl } = result
 
@@ -177,17 +178,31 @@ function ReviewPhase({
     setFormError(null)
 
     startTransition(async () => {
+      const lapCountRaw = lapMode === 'per_lap' ? (data.get('lap_count') as string) : null
+      const lapCount = lapCountRaw ? parseInt(lapCountRaw, 10) || null : null
+
+      let distanceRaw = (data.get('distance') as string) ?? ''
+      let elevationRaw = (data.get('elevation_gain') as string) ?? ''
+      if (lapMode === 'per_lap' && lapCount && lapCount > 1) {
+        const lapDist = parseFloat(distanceRaw) || 0
+        const lapElev = parseFloat(elevationRaw) || 0
+        distanceRaw = (lapDist * lapCount).toFixed(1)
+        elevationRaw = Math.round(lapElev * lapCount).toString()
+      }
+
       const result2 = await confirmImportAction({
         name: (data.get('name') as string) ?? '',
         raceDate: (data.get('race_date') as string) || null,
         location: (data.get('location') as string) || null,
-        distanceRaw: (data.get('distance') as string) ?? '',
-        elevationRaw: (data.get('elevation_gain') as string) ?? '',
+        distanceRaw,
+        elevationRaw,
         discipline: ((data.get('discipline') as string) || null) as 'mtb' | 'gravel' | null,
         raceDescription: (data.get('race_description') as string) || null,
         sourceUrl,
         importJson: fields,
         gpxDownloadUrl: gpxDirectUrl,
+        lapCount: lapMode === 'per_lap' ? lapCount : null,
+        lapMode: lapMode === 'per_lap' ? 'per_lap' : null,
       })
 
       if ('error' in result2) {
@@ -312,52 +327,88 @@ function ReviewPhase({
           {!fields.location.value && <FieldNote text="Not found on page" />}
         </div>
 
-        {/* Distance + elevation */}
-        <div className="grid grid-cols-2 border-b border-[#222222]">
-          <div className="border-r border-[#222222] px-5 py-4">
-            <label htmlFor="r-distance" className="label mb-3 block">
-              Distance ({distUnit})
-            </label>
-            <input
-              id="r-distance"
-              name="distance"
-              type="number"
-              step="0.1"
-              min="0"
-              defaultValue={displayDistanceRaw}
-              disabled={isPending}
-              placeholder="—"
-              inputMode="decimal"
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] disabled:opacity-50"
-            />
-            <SourceExcerpt excerpt={fields.distance.source_excerpt} />
-            {fields.distance.value !== null && distance_km === null && (
-              <FieldNote text={`Unit unclear ("${fields.distance.unit ?? '?'}") — verify and re-enter`} />
-            )}
-            {fields.distance.value === null && <FieldNote text="Not found on page" />}
+        {/* Distance + elevation with lap toggle */}
+        <div className="border-b border-[#222222] px-5 py-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="label">Distance & elevation</span>
+            <div className="flex">
+              {(['total', 'per_lap'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setLapMode(m)}
+                  disabled={isPending}
+                  className="mono text-[10px] px-2.5 py-1 border transition-colors disabled:opacity-40"
+                  style={{
+                    borderColor: lapMode === m ? '#ff7a45' : '#2e2e2e',
+                    color: lapMode === m ? '#ff7a45' : '#707070',
+                    background: lapMode === m ? 'rgba(255,122,69,0.08)' : 'transparent',
+                    marginRight: m === 'total' ? '-1px' : 0,
+                  }}
+                >
+                  {m === 'total' ? 'Total' : 'Per lap'}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="px-5 py-4">
-            <label htmlFor="r-elevation" className="label mb-3 block">
-              Elevation gain ({eleUnit})
-            </label>
-            <input
-              id="r-elevation"
-              name="elevation_gain"
-              type="number"
-              step="1"
-              min="0"
-              defaultValue={displayElevationRaw}
-              disabled={isPending}
-              placeholder="—"
-              inputMode="numeric"
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] disabled:opacity-50"
-            />
-            <SourceExcerpt excerpt={fields.elevation_gain.source_excerpt} />
-            {fields.elevation_gain.value !== null && elevation_gain_m === null && (
-              <FieldNote text={`Unit unclear ("${fields.elevation_gain.unit ?? '?'}") — verify and re-enter`} />
-            )}
-            {fields.elevation_gain.value === null && <FieldNote text="Not found on page" />}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="r-distance" className="label mb-2 block">
+                {lapMode === 'per_lap' ? `Lap distance (${distUnit})` : `Distance (${distUnit})`}
+              </label>
+              <input
+                id="r-distance"
+                name="distance"
+                type="number"
+                step="0.1"
+                min="0"
+                defaultValue={displayDistanceRaw}
+                disabled={isPending}
+                placeholder="—"
+                inputMode="decimal"
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] disabled:opacity-50"
+              />
+              <SourceExcerpt excerpt={fields.distance.source_excerpt} />
+              {fields.distance.value !== null && distance_km === null && (
+                <FieldNote text={`Unit unclear ("${fields.distance.unit ?? '?'}") — verify and re-enter`} />
+              )}
+            </div>
+            <div>
+              <label htmlFor="r-elevation" className="label mb-2 block">
+                {lapMode === 'per_lap' ? `Lap gain (${eleUnit})` : `Elevation gain (${eleUnit})`}
+              </label>
+              <input
+                id="r-elevation"
+                name="elevation_gain"
+                type="number"
+                step="1"
+                min="0"
+                defaultValue={displayElevationRaw}
+                disabled={isPending}
+                placeholder="—"
+                inputMode="numeric"
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] disabled:opacity-50"
+              />
+              <SourceExcerpt excerpt={fields.elevation_gain.source_excerpt} />
+            </div>
           </div>
+          {lapMode === 'per_lap' && (
+            <div className="mt-3">
+              <label htmlFor="r-lap-count" className="label mb-2 block">Number of laps</label>
+              <input
+                id="r-lap-count"
+                name="lap_count"
+                type="number"
+                step="1"
+                min="1"
+                placeholder="e.g. 3"
+                inputMode="numeric"
+                disabled={isPending}
+                className="w-32 bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] disabled:opacity-50"
+              />
+              <p className="mt-1 mono text-[10px] text-[#4a4a4a]">Total = lap values × count</p>
+            </div>
+          )}
         </div>
 
         {/* Discipline */}
@@ -412,7 +463,7 @@ function ReviewPhase({
         <button
           type="submit"
           disabled={isPending}
-          className="border border-[#ff7a45] px-6 py-2.5 text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
+          className="border border-[#ff7a45] px-6 py-2.5 min-h-[44px] text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isPending ? 'Creating race…' : 'Confirm and create race →'}
         </button>

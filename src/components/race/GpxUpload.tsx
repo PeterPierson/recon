@@ -19,8 +19,9 @@ export function GpxUpload({ raceId, userId, compact = false }: GpxUploadProps) {
   async function handleFile(file: File) {
     setError(null)
 
-    if (!file.name.toLowerCase().endsWith('.gpx')) {
-      setError('File must be a .gpx file.')
+    const lowerName = file.name.toLowerCase()
+    if (!lowerName.endsWith('.gpx') && !lowerName.endsWith('.xml')) {
+      setError('File must be a .gpx or .xml file.')
       return
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -61,7 +62,7 @@ export function GpxUpload({ raceId, userId, compact = false }: GpxUploadProps) {
         <input
           ref={inputRef}
           type="file"
-          accept=".gpx,application/gpx+xml"
+          accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml"
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0]
@@ -102,7 +103,7 @@ export function GpxUpload({ raceId, userId, compact = false }: GpxUploadProps) {
       <input
         ref={inputRef}
         type="file"
-        accept=".gpx,application/gpx+xml"
+        accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]

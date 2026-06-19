@@ -25,11 +25,13 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
   const [gpxError, setGpxError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
+  const [lapMode, setLapMode] = useState<'total' | 'per_lap'>('total')
 
   function handleGpxSelect(file: File) {
     setGpxError(null)
-    if (!file.name.toLowerCase().endsWith('.gpx')) {
-      setGpxError('File must be a .gpx file.')
+    const lowerName = file.name.toLowerCase()
+    if (!lowerName.endsWith('.gpx') && !lowerName.endsWith('.xml')) {
+      setGpxError('File must be a .gpx or .xml file.')
       return
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -48,15 +50,30 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
     setPhase('creating')
 
     startTransition(async () => {
+      const lapCountRaw = lapMode === 'per_lap' ? (data.get('lap_count') as string) : null
+      const lapCount = lapCountRaw ? parseInt(lapCountRaw, 10) || null : null
+
+      // Per-lap mode: multiply single-lap values by lap count for totals
+      let distanceRaw = (data.get('distance') as string) ?? ''
+      let elevationRaw = (data.get('elevation_gain') as string) ?? ''
+      if (lapMode === 'per_lap' && lapCount && lapCount > 1) {
+        const lapDist = parseFloat(distanceRaw) || 0
+        const lapElev = parseFloat(elevationRaw) || 0
+        distanceRaw = (lapDist * lapCount).toFixed(1)
+        elevationRaw = Math.round(lapElev * lapCount).toString()
+      }
+
       const result = await createRaceAction({
         name: (data.get('name') as string) ?? '',
         raceDate: (data.get('race_date') as string) || null,
         location: (data.get('location') as string) || null,
-        distanceRaw: (data.get('distance') as string) ?? '',
-        elevationRaw: (data.get('elevation_gain') as string) ?? '',
+        distanceRaw,
+        elevationRaw,
         discipline: ((data.get('discipline') as string) || null) as 'mtb' | 'gravel' | null,
         raceDescription: (data.get('race_description') as string) || null,
         sourceUrl: sourceUrl || null,
+        lapCount: lapMode === 'per_lap' ? lapCount : null,
+        lapMode: lapMode === 'per_lap' ? 'per_lap' : null,
       })
 
       if ('error' in result) {
@@ -151,44 +168,85 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
           />
         </div>
 
-        {/* TODO (Phase 5/8): add "Number of laps" field here (integer, optional, null = single-loop).
-            Drives per-lap fueling calc (Phase 5) and drop bag manifest + mid-race adjuster (Phase 8).
-            Store as races.laps integer null; treat null as 1 when calculating. */}
+        {/* Distance / elevation with optional lap mode */}
+        <div className="border-b border-[#222222] px-5 py-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="label">Distance & elevation</span>
+            <div className="flex">
+              {(['total', 'per_lap'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setLapMode(m)}
+                  disabled={isSubmitting}
+                  className="mono text-[10px] px-2.5 py-1 border transition-colors disabled:opacity-40"
+                  style={{
+                    borderColor: lapMode === m ? '#ff7a45' : '#2e2e2e',
+                    color: lapMode === m ? '#ff7a45' : '#707070',
+                    background: lapMode === m ? 'rgba(255,122,69,0.08)' : 'transparent',
+                    marginRight: m === 'total' ? '-1px' : 0,
+                  }}
+                >
+                  {m === 'total' ? 'Total' : 'Per lap'}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {/* Distance and elevation */}
-        <div className="grid grid-cols-2 border-b border-[#222222]">
-          <div className="border-r border-[#222222] px-5 py-4">
-            <label htmlFor="distance" className="label mb-3 block">
-              Distance ({distanceUnit(unitPref)})
-            </label>
-            <input
-              id="distance"
-              name="distance"
-              type="number"
-              step="0.1"
-              min="0"
-              placeholder="0.0"
-              inputMode="decimal"
-              disabled={isSubmitting}
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="distance" className="label mb-2 block">
+                {lapMode === 'per_lap' ? `Lap distance (${distanceUnit(unitPref)})` : `Distance (${distanceUnit(unitPref)})`}
+              </label>
+              <input
+                id="distance"
+                name="distance"
+                type="number"
+                step="0.1"
+                min="0"
+                placeholder="0.0"
+                inputMode="decimal"
+                disabled={isSubmitting}
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
+              />
+            </div>
+            <div>
+              <label htmlFor="elevation_gain" className="label mb-2 block">
+                {lapMode === 'per_lap' ? `Lap gain (${elevationUnit(unitPref)})` : `Elevation gain (${elevationUnit(unitPref)})`}
+              </label>
+              <input
+                id="elevation_gain"
+                name="elevation_gain"
+                type="number"
+                step="1"
+                min="0"
+                placeholder="0"
+                inputMode="numeric"
+                disabled={isSubmitting}
+                className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
+              />
+            </div>
           </div>
-          <div className="px-5 py-4">
-            <label htmlFor="elevation_gain" className="label mb-3 block">
-              Elevation gain ({elevationUnit(unitPref)})
-            </label>
-            <input
-              id="elevation_gain"
-              name="elevation_gain"
-              type="number"
-              step="1"
-              min="0"
-              placeholder="0"
-              inputMode="numeric"
-              disabled={isSubmitting}
-              className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
-            />
-          </div>
+
+          {lapMode === 'per_lap' && (
+            <div className="mt-3">
+              <label htmlFor="lap_count" className="label mb-2 block">Number of laps</label>
+              <input
+                id="lap_count"
+                name="lap_count"
+                type="number"
+                step="1"
+                min="1"
+                placeholder="e.g. 3"
+                inputMode="numeric"
+                disabled={isSubmitting}
+                className="w-32 bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
+              />
+              <p className="mt-1 mono text-[10px] text-[#4a4a4a]">
+                Total distance and elevation are computed from lap values × count.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Discipline */}
@@ -226,7 +284,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
           <input
             ref={fileInputRef}
             type="file"
-            accept=".gpx,application/gpx+xml"
+            accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -288,7 +346,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
         <button
           type="submit"
           disabled={isSubmitting}
-          className="border border-[#ff7a45] px-6 py-2.5 text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
+          className="border border-[#ff7a45] px-6 py-2.5 min-h-[44px] text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {buttonLabel}
         </button>

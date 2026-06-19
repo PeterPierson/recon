@@ -174,7 +174,7 @@ export function ChecklistSection({ briefId, checklist, carbPerKg }: ChecklistSec
           <button
             type="submit"
             disabled={!customLabel.trim()}
-            className="mono text-xs text-[#ff7a45] border border-[#ff7a45] px-3 py-1.5 hover:bg-[rgba(255,122,69,0.08)] transition-colors disabled:opacity-40"
+            className="mono text-xs text-[#ff7a45] border border-[#ff7a45] px-3 py-1.5 min-h-[44px] hover:bg-[rgba(255,122,69,0.08)] transition-colors disabled:opacity-40"
           >
             Add
           </button>

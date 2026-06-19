@@ -9,6 +9,8 @@ export interface PacingInputs {
   weight_kg: number
   experience_level: string | null
   discipline: string
+  gear_weight_kg?: number | null
+  age?: number | null
 }
 
 export interface Assumptions {
@@ -20,6 +22,7 @@ export interface Assumptions {
   rho: number
   avg_elevation_m: number
   altitude_factor: number
+  age_factor: number
   intensity_factor: number
   sustainable_power_w: number
   power_source: 'ftp' | 'experience_level'

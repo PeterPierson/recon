@@ -3,32 +3,7 @@
 import { useState, useTransition } from 'react'
 import { fetchWeatherAction } from '@/lib/actions/weather'
 import type { WeatherData } from '@/lib/weather/types'
-import type { UnitPreference } from '@/lib/units'
-
-// Unit conversions
-function cToF(c: number): number {
-  return Math.round(c * 9 / 5 + 32)
-}
-
-function msToMph(ms: number): number {
-  return Math.round(ms * 2.237)
-}
-
-function mmToIn(mm: number): number {
-  return Math.round(mm * 0.0394 * 10) / 10
-}
-
-function displayTemp(c: number, unit: UnitPreference): string {
-  return unit === 'imperial' ? `${cToF(c)}°F` : `${c}°C`
-}
-
-function displayWind(ms: number, unit: UnitPreference): string {
-  return unit === 'imperial' ? `${msToMph(ms)} mph` : `${ms} m/s`
-}
-
-function displayPrecip(mm: number, unit: UnitPreference): string {
-  return unit === 'imperial' ? `${mmToIn(mm)} in` : `${mm} mm`
-}
+import { displayTemperature, displayWindSpeed, displayPrecipitation, type UnitPreference } from '@/lib/units'
 
 function windDirLabel(deg: number): string {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -112,7 +87,7 @@ function WeatherEmpty({ reason, onFetch, isPending }: { reason: string; onFetch:
       <button
         onClick={onFetch}
         disabled={isPending}
-        className="mono text-xs text-[#ff7a45] border border-[#ff7a45] px-3 py-1.5 hover:bg-[rgba(255,122,69,0.08)] transition-colors disabled:opacity-40"
+        className="mono text-xs text-[#ff7a45] border border-[#ff7a45] px-3 py-1.5 min-h-[44px] hover:bg-[rgba(255,122,69,0.08)] transition-colors disabled:opacity-40"
       >
         {isPending ? 'Fetching…' : 'Fetch weather'}
       </button>
@@ -126,9 +101,9 @@ function ForecastView({ forecast, unitPref }: { forecast: NonNullable<WeatherDat
     <div>
       <div className="border border-[#222222] p-6 mb-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          <WeatherStat label="At start" value={displayTemp(s.temp_start_c, unitPref)} detail={`${displayTemp(s.temp_low_c, unitPref)} low`} />
-          <WeatherStat label="Race high" value={displayTemp(s.temp_high_c, unitPref)} detail="peak during race window" />
-          <WeatherStat label="Wind" value={displayWind(s.wind_speed_ms, unitPref)} detail={`${windDirLabel(s.wind_dir_deg)} · max in window`} warn={s.wind_speed_ms > 8} />
+          <WeatherStat label="At start" value={displayTemperature(s.temp_start_c, unitPref)} detail={`${displayTemperature(s.temp_low_c, unitPref)} low`} />
+          <WeatherStat label="Race high" value={displayTemperature(s.temp_high_c, unitPref)} detail="peak during race window" />
+          <WeatherStat label="Wind" value={displayWindSpeed(s.wind_speed_ms, unitPref)} detail={`${windDirLabel(s.wind_dir_deg)} · max in window`} warn={s.wind_speed_ms > 8} />
           <WeatherStat label="Precip chance" value={`${s.precip_prob_pct}%`} detail="max in race window" warn={s.precip_prob_pct > 40} />
         </div>
       </div>
@@ -169,10 +144,10 @@ function NormalsView({ normals, unitPref }: { normals: NonNullable<WeatherData['
       </div>
       <div className="border border-[#222222] p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          <WeatherStat label="Typical high" value={displayTemp(normals.avg_temp_high_c, unitPref)} detail={`${normals.years_sampled}-yr avg`} />
-          <WeatherStat label="Typical low" value={displayTemp(normals.avg_temp_low_c, unitPref)} detail={`${normals.years_sampled}-yr avg`} />
-          <WeatherStat label="Avg wind" value={displayWind(normals.avg_wind_speed_ms, unitPref)} detail="daily max" />
-          <WeatherStat label="Avg precip" value={displayPrecip(normals.avg_precip_mm, unitPref)} detail="daily total" />
+          <WeatherStat label="Typical high" value={displayTemperature(normals.avg_temp_high_c, unitPref)} detail={`${normals.years_sampled}-yr avg`} />
+          <WeatherStat label="Typical low" value={displayTemperature(normals.avg_temp_low_c, unitPref)} detail={`${normals.years_sampled}-yr avg`} />
+          <WeatherStat label="Avg wind" value={displayWindSpeed(normals.avg_wind_speed_ms, unitPref)} detail="daily max" />
+          <WeatherStat label="Avg precip" value={displayPrecipitation(normals.avg_precip_mm, unitPref)} detail="daily total" />
         </div>
       </div>
     </div>

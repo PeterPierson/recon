@@ -2,6 +2,13 @@ import { Document, Page, View, Text, Svg, Path, Line, Font, StyleSheet, renderTo
 import type { WeatherData } from '@/lib/weather/types'
 import type { FuelingPlan } from '@/lib/fueling/types'
 import type { ChecklistData } from '@/lib/checklist/types'
+import {
+  displayTemperature,
+  displayWindSpeed,
+  displayFluid,
+  displayDistance,
+  type UnitPreference,
+} from '@/lib/units'
 
 // Register fonts — fall back to Helvetica silently
 try {
@@ -74,10 +81,8 @@ export interface BriefData {
   checklist: ChecklistData | null
   refCode: string
   profilePoints: Array<{ distance_km: number; elevation_m: number }>
+  unitPref: UnitPreference
 }
-
-function cToF(c: number): number { return Math.round(c * 9 / 5 + 32) }
-function msToMph(ms: number): number { return Math.round(ms * 2.237) }
 
 function ElevationProfile({ points }: { points: Array<{ distance_km: number; elevation_m: number }> }) {
   if (points.length < 2) return null
@@ -103,7 +108,7 @@ function ElevationProfile({ points }: { points: Array<{ distance_km: number; ele
 }
 
 function BriefPDF({ data }: { data: BriefData }) {
-  const { race, pacing, fueling, weather, checklist, refCode, profilePoints } = data
+  const { race, pacing, fueling, weather, checklist, refCode, profilePoints, unitPref } = data
 
   type Segment = { start_km: number; end_km: number; label?: string; zone?: string; power_low_w?: number; power_high_w?: number; estimated_time_s?: number }
   const segments: Segment[] = (pacing?.segments as Segment[] | undefined) ?? []
@@ -153,7 +158,7 @@ function BriefPDF({ data }: { data: BriefData }) {
                 )}
                 {segments.slice(0, 6).map((seg, i) => (
                   <View key={i} style={styles.row}>
-                    <Text style={[styles.label, { width: 80 }]}>{seg.start_km.toFixed(1)}–{seg.end_km.toFixed(1)} km</Text>
+                    <Text style={[styles.label, { width: 80 }]}>{displayDistance(seg.start_km, unitPref)}–{displayDistance(seg.end_km, unitPref)}</Text>
                     <Text style={[styles.value, { width: 30, color: TEXT_TERTIARY }]}>{seg.zone ?? '—'}</Text>
                     <Text style={styles.value}>{seg.power_low_w && seg.power_high_w ? `${seg.power_low_w}–${seg.power_high_w}w` : seg.label ?? '—'}</Text>
                     <Text style={[styles.value, { color: TEXT_TERTIARY, textAlign: 'right' }]}>{seg.estimated_time_s ? formatTime(seg.estimated_time_s) : ''}</Text>
@@ -167,14 +172,14 @@ function BriefPDF({ data }: { data: BriefData }) {
                 <Text style={styles.sectionTitle}>Fueling</Text>
                 <View style={styles.grid}>
                   <View style={styles.gridCell}><Text style={styles.gridLabel}>Carbs</Text><Text style={styles.gridValue}>{fueling.totals.carb_low_g}–{fueling.totals.carb_high_g}g</Text></View>
-                  <View style={styles.gridCell}><Text style={styles.gridLabel}>Fluid (oz)</Text><Text style={styles.gridValue}>{Math.round(fueling.totals.fluid_low_ml / 29.574)}–{Math.round(fueling.totals.fluid_high_ml / 29.574)}</Text></View>
+                  <View style={styles.gridCell}><Text style={styles.gridLabel}>Fluid</Text><Text style={styles.gridValue}>{displayFluid(fueling.totals.fluid_low_ml, unitPref)}–{displayFluid(fueling.totals.fluid_high_ml, unitPref)}</Text></View>
                   <View style={styles.gridCell}><Text style={styles.gridLabel}>Sodium (mg)</Text><Text style={styles.gridValue}>{fueling.totals.sodium_low_mg}–{fueling.totals.sodium_high_mg}</Text></View>
                   <View style={styles.gridCell}><Text style={styles.gridLabel}>Pre-race carbs</Text><Text style={styles.gridValue}>{fueling.pre_race_meal.carb_low_g}–{fueling.pre_race_meal.carb_high_g}g</Text></View>
                 </View>
                 {fueling.timeline.slice(0, 5).map((entry, i) => (
                   <View key={i} style={styles.row}>
-                    <Text style={[styles.label, styles.mono, { width: 70 }]}>+{Math.round(entry.elapsed_time_s / 60)}m / {entry.distance_km.toFixed(1)}km</Text>
-                    <Text style={styles.value}>{entry.carb_g}g carbs · {Math.round(entry.fluid_ml / 29.574)}oz{entry.include_sodium ? ' · sodium' : ''}</Text>
+                    <Text style={[styles.label, styles.mono, { width: 70 }]}>+{Math.round(entry.elapsed_time_s / 60)}m / {displayDistance(entry.distance_km, unitPref)}</Text>
+                    <Text style={styles.value}>{entry.carb_g}g carbs · {displayFluid(entry.fluid_ml, unitPref)}{entry.include_sodium ? ' · sodium' : ''}</Text>
                   </View>
                 ))}
               </View>
@@ -190,16 +195,16 @@ function BriefPDF({ data }: { data: BriefData }) {
                 </Text>
                 {weather.type === 'forecast' && weather.forecast ? (
                   <View style={styles.grid}>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>At start</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{cToF(weather.forecast.summary.temp_start_c)}°F</Text></View>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>High</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{cToF(weather.forecast.summary.temp_high_c)}°F</Text></View>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Wind</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{msToMph(weather.forecast.summary.wind_speed_ms)} mph</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>At start</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayTemperature(weather.forecast.summary.temp_start_c, unitPref)}</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>High</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayTemperature(weather.forecast.summary.temp_high_c, unitPref)}</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Wind</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayWindSpeed(weather.forecast.summary.wind_speed_ms, unitPref)}</Text></View>
                     <View style={styles.gridCell}><Text style={styles.gridLabel}>Precip %</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{weather.forecast.summary.precip_prob_pct}%</Text></View>
                   </View>
                 ) : weather.type === 'normals' && weather.normals ? (
                   <View style={styles.grid}>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg high</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{cToF(weather.normals.avg_temp_high_c)}°F</Text></View>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg low</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{cToF(weather.normals.avg_temp_low_c)}°F</Text></View>
-                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg wind</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{msToMph(weather.normals.avg_wind_speed_ms)} mph</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg high</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayTemperature(weather.normals.avg_temp_high_c, unitPref)}</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg low</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayTemperature(weather.normals.avg_temp_low_c, unitPref)}</Text></View>
+                    <View style={styles.gridCell}><Text style={styles.gridLabel}>Avg wind</Text><Text style={[styles.gridValue, { fontSize: 11 }]}>{displayWindSpeed(weather.normals.avg_wind_speed_ms, unitPref)}</Text></View>
                     <View style={styles.gridCell}><Text style={styles.gridLabel}>{weather.normals.years_sampled}-yr avg</Text><Text style={[styles.gridValue, { fontSize: 9, color: TEXT_TERTIARY }]}>normals only</Text></View>
                   </View>
                 ) : null}

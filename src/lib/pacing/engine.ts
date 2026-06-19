@@ -186,12 +186,19 @@ function totalTimeS(
   return t
 }
 
+function computeAgeFactor(age: number | null | undefined): number {
+  if (age == null) return 1.0
+  // Smooth quadratic anchored at prime age ~30; both younger and older riders see a small reduction
+  return 1 - 0.003 * Math.pow((age - 30) / 10, 2)
+}
+
 export function computePacing(inputs: PacingInputs): PacingPlan {
   const dk = disciplineKey(inputs.discipline)
-  const bikeMass = BIKE_MASS_KG[dk] ?? 12
+  const bikeMass = inputs.gear_weight_kg ?? (BIKE_MASS_KG[dk] ?? 12)
   const crr = CRR[dk] ?? 0.015
   const cda = CDA[dk] ?? 0.35
   const totalMass = inputs.weight_kg + bikeMass
+  const ageFactor = computeAgeFactor(inputs.age)
 
   const avgElev = avgElevationM(inputs.profile_points)
   const rho = computeRho(avgElev)
@@ -222,7 +229,7 @@ export function computePacing(inputs: PacingInputs): PacingPlan {
 
   for (let iter = 0; iter < 20; iter++) {
     finalIF = interpolateIF(durationH)
-    sustainedW = baseFtp * finalIF * altFactor
+    sustainedW = baseFtp * finalIF * altFactor * ageFactor
     const newDurH = totalTimeS(sustainedW, segments, totalMass, rho, crr, cda) / 3600
     if (Math.abs(newDurH - durationH) < 0.01) {
       durationH = newDurH
@@ -281,6 +288,7 @@ export function computePacing(inputs: PacingInputs): PacingPlan {
     rho: Math.round(rho * 1000) / 1000,
     avg_elevation_m: Math.round(avgElev),
     altitude_factor: Math.round(altFactor * 1000) / 1000,
+    age_factor: Math.round(ageFactor * 1000) / 1000,
     intensity_factor: Math.round(finalIF * 100) / 100,
     sustainable_power_w: Math.round(sustainedW),
     power_source: powerSource,

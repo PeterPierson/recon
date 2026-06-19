@@ -15,20 +15,27 @@ export async function updateProfile(formData: FormData) {
 
   const unitPreference = (formData.get('unit_preference') as UnitPreference) || 'imperial'
   const weightRaw = formData.get('weight') as string
+  const gearWeightRaw = formData.get('gear_weight') as string
+  const ageRaw = formData.get('age') as string
   const ftpRaw = formData.get('ftp') as string
   const experienceLevel = formData.get('experience_level') as string
 
   const weight_kg = parseWeightToKg(weightRaw, unitPreference)
+  const gear_weight_kg = parseWeightToKg(gearWeightRaw, unitPreference)
+  const age = ageRaw ? parseInt(ageRaw, 10) || null : null
   const ftp = ftpRaw ? parseInt(ftpRaw, 10) || null : null
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await supabase
     .from('profiles')
     .update({
       weight_kg,
+      gear_weight_kg,
+      age,
       ftp,
       experience_level: experienceLevel || null,
       unit_preference: unitPreference,
-    })
+    } as any)
     .eq('id', user.id)
 
   if (error) {

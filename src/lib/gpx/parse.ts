@@ -144,7 +144,21 @@ export function extractStartCoords(xmlContent: string): { lat: number; lon: numb
   return { lat: first.lat, lon: first.lon }
 }
 
+function validateGpxContent(xmlContent: string): void {
+  if (xmlContent.includes('<Trackpoint')) {
+    throw new Error('This looks like a TCX file, not GPX. Please export as GPX from your device.')
+  }
+  if (xmlContent.includes('<Placemark')) {
+    throw new Error('This looks like a KML file, not GPX. Please export as GPX from your device.')
+  }
+  if (!xmlContent.includes('<trkpt')) {
+    throw new Error('This file does not appear to contain GPX track data. Only GPX files with track points are supported.')
+  }
+}
+
 export function parseGpx(xmlContent: string): ParsedCourse {
+  validateGpxContent(xmlContent)
+
   const parser = new GpxParser()
   parser.parse(xmlContent)
 

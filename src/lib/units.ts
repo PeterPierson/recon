@@ -85,3 +85,20 @@ export function displayFluid(ml: number | null, pref: UnitPreference): string {
   if (pref === 'imperial') return `${Math.round(ml * 0.033814)} fl oz`
   return `${Math.round(ml)} ml`
 }
+
+export function displayTemperature(c: number | null, pref: UnitPreference): string {
+  if (c === null) return '—'
+  return pref === 'imperial' ? `${Math.round(c * 9 / 5 + 32)}°F` : `${Math.round(c)}°C`
+}
+
+export function displayWindSpeed(ms: number | null, pref: UnitPreference): string {
+  if (ms === null) return '—'
+  return pref === 'imperial' ? `${Math.round(ms * 2.237)} mph` : `${Math.round(ms)} m/s`
+}
+
+export function displayPrecipitation(mm: number | null, pref: UnitPreference): string {
+  if (mm === null) return '—'
+  return pref === 'imperial'
+    ? `${(mm * 0.0394).toFixed(1)} in`
+    : `${mm} mm`
+}

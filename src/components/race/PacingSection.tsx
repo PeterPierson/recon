@@ -3,9 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { formatTotalTime, formatDuration } from '@/lib/pacing/engine'
-import { kmToMi } from '@/lib/units'
+import { displayDistance, type UnitPreference } from '@/lib/units'
 import type { PacingPlan } from '@/lib/pacing/types'
-import type { UnitPreference } from '@/lib/units'
 
 interface ProfilePt {
   distance_km: number
@@ -21,10 +20,7 @@ interface Props {
 
 function segmentLabel(startKm: number, endKm: number, unitPref: UnitPreference): string {
   const unit = unitPref === 'imperial' ? 'MI' : 'KM'
-  const fmt = (km: number) =>
-    unitPref === 'imperial'
-      ? kmToMi(km).toFixed(1)
-      : km.toFixed(1)
+  const fmt = (km: number) => displayDistance(km, unitPref).replace(/ mi| km/, '')
   return `${unit} ${fmt(startKm)} – ${fmt(endKm)}`
 }
 
@@ -105,7 +101,8 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
       </div>
 
       {/* Segment table */}
-      <div className="border border-[#222222] mb-4">
+      <div className="border border-[#222222] mb-4 overflow-x-auto">
+        <div className="min-w-[480px]">
         {/* Header row */}
         <div className="grid grid-cols-[1fr_auto_auto_auto_auto] sm:grid-cols-[80px_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-[#222222] bg-[#121212]">
           <div className="hidden sm:block" />
@@ -179,6 +176,7 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
           )
         })
         })()}
+        </div>
       </div>
 
       {/* Assumptions panel (collapsible) */}
@@ -199,6 +197,12 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
               label="Rider mass"
               value={`${a.total_mass_kg - a.bike_mass_kg} kg (you) + ${a.bike_mass_kg} kg (bike/gear) = ${a.total_mass_kg} kg total`}
             />
+            {a.age_factor !== 1.0 && (
+              <AssumptionRow
+                label="Age adj."
+                value={`×${a.age_factor} (smooth curve from prime-age baseline)`}
+              />
+            )}
             <AssumptionRow
               label="Rolling resistance"
               value={`Crr ${a.crr} — assumed, actual surface varies`}

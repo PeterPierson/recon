@@ -10,7 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { kmToMi, mToFt, type UnitPreference } from '@/lib/units'
+import { kmToMi, mToFt, displayDistance, displayElevation, type UnitPreference } from '@/lib/units'
 import type { ProfilePoint, ClimbData } from '@/lib/gpx/parse'
 
 interface ElevationChartProps {
@@ -35,14 +35,8 @@ function CustomTooltip({
 }) {
   if (!active || !payload?.length) return null
   const pt = payload[0].payload
-  const dist =
-    unitPref === 'imperial'
-      ? `${kmToMi(pt.distance_km).toFixed(1)} mi`
-      : `${pt.distance_km.toFixed(1)} km`
-  const ele =
-    unitPref === 'imperial'
-      ? `${Math.round(mToFt(pt.elevation_m)).toLocaleString()} ft`
-      : `${Math.round(pt.elevation_m).toLocaleString()} m`
+  const dist = displayDistance(pt.distance_km, unitPref)
+  const ele = displayElevation(pt.elevation_m, unitPref)
 
   return (
     <div

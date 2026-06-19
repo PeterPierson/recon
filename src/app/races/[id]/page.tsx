@@ -11,6 +11,7 @@ import { PacingSection } from '@/components/race/PacingSection'
 import { FuelingSection } from '@/components/race/FuelingSection'
 import { WeatherSection } from '@/components/race/WeatherSection'
 import { ChecklistSection } from '@/components/race/ChecklistSection'
+import { RaceActions } from '@/components/race/RaceActions'
 import { computePacing } from '@/lib/pacing/engine'
 import { computeFueling } from '@/lib/fueling/engine'
 import { generateChecklist, mergeChecklist } from '@/lib/checklist/engine'
@@ -63,8 +64,10 @@ function inputSignature(
   ftp: number | null,
   experienceLevel: string | null,
   discipline: string | null,
+  gearWeightKg?: number | null,
+  age?: number | null,
 ): string {
-  const str = [gpxUrl ?? '', weightKg ?? '', ftp ?? '', experienceLevel ?? '', discipline ?? ''].join('|')
+  const str = [gpxUrl ?? '', weightKg ?? '', ftp ?? '', experienceLevel ?? '', discipline ?? '', gearWeightKg ?? '', age ?? ''].join('|')
   let h = 5381
   for (let i = 0; i < str.length; i++) {
     h = (((h << 5) + h) ^ str.charCodeAt(i)) >>> 0
@@ -143,6 +146,8 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       weight_kg: profile!.weight_kg!,
       experience_level: profile!.experience_level ?? null,
       discipline: race.discipline ?? 'MTB',
+      gear_weight_kg: (profile as Record<string, unknown>)?.gear_weight_kg as number | null ?? null,
+      age: (profile as Record<string, unknown>)?.age as number | null ?? null,
     })
 
     const sig = inputSignature(
@@ -151,6 +156,8 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       profile!.ftp ?? null,
       profile!.experience_level ?? null,
       race.discipline,
+      (profile as Record<string, unknown>)?.gear_weight_kg as number | null ?? null,
+      (profile as Record<string, unknown>)?.age as number | null ?? null,
     )
     plan.input_signature = sig
     pacingPlan = plan
@@ -231,6 +238,12 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
         </Link>
         <span className="text-[#4a4a4a]">/</span>
         <span className="mono text-xs text-[#707070]">{refCode}</span>
+        <div className="ml-auto">
+          <RaceActions
+            raceId={race.id}
+            isArchived={(race as Record<string, unknown>).status === 'archived'}
+          />
+        </div>
       </div>
 
       {/* Race header */}
@@ -261,14 +274,28 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
               </div>
             </div>
           )}
-          {race.distance_km !== null && (
-            <div>
-              <div className="label mb-1.5">Distance</div>
-              <div className="mono text-base text-[#f5f5f5]">
-                {displayDistance(race.distance_km, unitPref)}
+          {race.distance_km !== null && (() => {
+            const raceAny = race as Record<string, unknown>
+            const lapCount = raceAny.lap_count as number | null
+            const lapMode = raceAny.lap_mode as string | null
+            const isLapped = lapMode === 'per_lap' && lapCount && lapCount > 1
+            const lapDist = isLapped ? race.distance_km! / lapCount! : null
+            return (
+              <div>
+                <div className="label mb-1.5">Distance</div>
+                <div className="mono text-base text-[#f5f5f5]">
+                  {isLapped
+                    ? `${lapCount} × ${displayDistance(lapDist!, unitPref)}`
+                    : displayDistance(race.distance_km, unitPref)}
+                </div>
+                {isLapped && (
+                  <div className="mono text-[10px] text-[#707070] mt-0.5">
+                    {displayDistance(race.distance_km, unitPref)} total
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )
+          })()}
           {race.elevation_gain_m !== null && (
             <div>
               <div className="label mb-1.5">Elevation</div>

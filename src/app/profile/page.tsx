@@ -7,6 +7,15 @@ import {
   type UnitPreference,
 } from '@/lib/units'
 
+type ProfileRow = {
+  weight_kg?: number | null
+  ftp?: number | null
+  experience_level?: string | null
+  unit_preference?: string | null
+  gear_weight_kg?: number | null
+  age?: number | null
+}
+
 export default async function ProfilePage({
   searchParams,
 }: {
@@ -19,11 +28,12 @@ export default async function ProfilePage({
     redirect('/auth/login')
   }
 
-  const { data: profile } = await supabase
+  const { data: profileRaw } = await supabase
     .from('profiles')
     .select('*')
     .eq('id', user.id)
     .single()
+  const profile = profileRaw as ProfileRow | null
 
   const { error, saved } = await searchParams
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
@@ -69,6 +79,21 @@ export default async function ProfilePage({
             inputMode="decimal"
           />
           <ProfileField
+            label={`Gear weight (${weightUnit(unitPref)})`}
+            name="gear_weight"
+            defaultValue={weightToDisplay(profile?.gear_weight_kg ?? null, unitPref)}
+            placeholder="Bike + kit (optional)"
+            detail="Replaces discipline default in pacing. Leave blank to use the default."
+            inputMode="decimal"
+          />
+          <ProfileField
+            label="Age"
+            name="age"
+            defaultValue={profile?.age?.toString() ?? ''}
+            placeholder="Optional — affects physiology defaults"
+            inputMode="numeric"
+          />
+          <ProfileField
             label="FTP (watts)"
             name="ftp"
             defaultValue={profile?.ftp?.toString() ?? ''}
@@ -87,8 +112,7 @@ export default async function ProfilePage({
                 <span className="label">Tier</span>
               </div>
               <div className="flex flex-1 items-center gap-3">
-                {/* TODO(Phase 6 polish): tier badge color may read too dark — revisit contrast and style */}
-                <span className="text-base text-[#f5f5f5]">Free</span>
+                <span className="mono text-xs text-[#b8b8b8] border border-[#2e2e2e] px-2 py-0.5 uppercase tracking-wider">Free</span>
               </div>
             </div>
             <div className="mt-2 text-xs text-[#9a9a9a] md:ml-[152px]">
@@ -100,7 +124,7 @@ export default async function ProfilePage({
         <div className="flex flex-wrap items-center gap-4">
           <button
             type="submit"
-            className="border border-[#ff7a45] px-6 py-2.5 text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)]"
+            className="border border-[#ff7a45] px-6 py-2.5 min-h-[44px] text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)]"
           >
             Save changes
           </button>

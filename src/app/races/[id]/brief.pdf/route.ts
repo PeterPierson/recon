@@ -5,6 +5,7 @@ import { generateBriefPdf, type BriefData } from './document'
 import type { WeatherData } from '@/lib/weather/types'
 import type { FuelingPlan } from '@/lib/fueling/types'
 import type { ChecklistData } from '@/lib/checklist/types'
+import type { UnitPreference } from '@/lib/units'
 
 function raceRefCode(discipline: string | null, id: string): string {
   const prefix = discipline ? discipline.slice(0, 3).toUpperCase() : 'RCE'
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   if (!user) redirect('/auth/login')
 
-  const [{ data: race }, { data: brief }] = await Promise.all([
+  const [{ data: race }, { data: brief }, { data: profile }] = await Promise.all([
     supabase
       .from('races')
       .select('id, name, race_date, location, discipline')
@@ -32,6 +33,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .select('pacing_strategy_json, fueling_plan_json, weather_json, checklist_json, course_analysis_json')
       .eq('race_id', id)
       .maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('unit_preference')
+      .eq('id', user.id)
+      .single(),
   ])
 
   if (!race) {
@@ -43,6 +49,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const profilePoints =
     (deterministic?.profile_points as Array<{ distance_km: number; elevation_m: number }> | undefined) ?? []
 
+  const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
+
   const data: BriefData = {
     race,
     pacing: brief?.pacing_strategy_json as Record<string, unknown> | null,
@@ -51,6 +59,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     checklist: brief?.checklist_json as ChecklistData | null,
     refCode: raceRefCode(race.discipline, race.id),
     profilePoints,
+    unitPref,
   }
 
   try {
