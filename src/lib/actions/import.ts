@@ -6,6 +6,7 @@ import { fetchRacePage, type ThirdPartyViewer } from '@/lib/fetch/page'
 import { extractRaceFields, toMetricDistance, toMetricElevation, type ExtractionResult } from '@/lib/ai/extract'
 import { createRaceAction } from '@/lib/actions/races'
 import { processGpxAction } from '@/lib/actions/gpx'
+import { validatePublicUrl } from '@/lib/security/ssrf'
 import type { Json } from '@/lib/database.types'
 
 export interface ImportActionResult {
@@ -29,15 +30,25 @@ export interface ImportFailResult {
 export async function importRaceAction(
   url: string,
 ): Promise<ImportActionResult | ImportFailResult> {
-  // Validate URL
-  let parsedUrl: URL
-  try {
-    parsedUrl = new URL(url)
-  } catch {
-    return { status: 'failed', sourceUrl: url, message: 'Invalid URL.' }
+  const ssrf = await validatePublicUrl(url)
+  if ('error' in ssrf) {
+    return { status: 'failed', sourceUrl: url, message: ssrf.error }
   }
-  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    return { status: 'failed', sourceUrl: url, message: 'URL must start with http:// or https://.' }
+
+  // Rate limit: max 10 imports per user per hour (uses existing races table)
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { status: 'failed', sourceUrl: url, message: 'Not authenticated.' }
+
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+  const { count } = await supabase
+    .from('races')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .gte('created_at', oneHourAgo)
+
+  if ((count ?? 0) >= 10) {
+    return { status: 'failed', sourceUrl: url, message: 'Too many imports in the last hour. Try again later.' }
   }
 
   const fetchResult = await fetchRacePage(url)
@@ -136,6 +147,10 @@ export async function confirmImportAction(
 
   // Auto-attach GPX if a direct link was found
   if (input.gpxDownloadUrl) {
+    const gpxSsrf = await validatePublicUrl(input.gpxDownloadUrl)
+    if ('error' in gpxSsrf) {
+      return { raceId }
+    }
     try {
       const gpxRes = await fetch(input.gpxDownloadUrl, {
         headers: {

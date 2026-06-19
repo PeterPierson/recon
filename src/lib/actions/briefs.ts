@@ -47,12 +47,20 @@ export async function runAnalysisAction(raceId: string) {
   // Load brief + its deterministic data
   const { data: brief, error: briefErr } = await supabase
     .from('race_briefs')
-    .select('id, course_analysis_json')
+    .select('id, course_analysis_json, last_refreshed_at')
     .eq('race_id', raceId)
     .single()
 
   if (briefErr || !brief) {
     return { error: 'No GPX data found. Upload a GPX file before analyzing.' }
+  }
+
+  // Rate limit: one AI analysis per 60 seconds per race
+  if (brief.last_refreshed_at) {
+    const ageMs = Date.now() - new Date(brief.last_refreshed_at).getTime()
+    if (ageMs < 60_000) {
+      return { error: 'Analysis was just run. Please wait a moment before re-analyzing.' }
+    }
   }
 
   const courseJson = brief.course_analysis_json as Record<string, unknown> | null

@@ -1,4 +1,4 @@
-import GpxParser from 'gpxparser'
+import { XMLParser } from 'fast-xml-parser'
 
 export interface ProfilePoint {
   distance_km: number
@@ -134,14 +134,35 @@ function findSegments(
   return result
 }
 
+const FXP_OPTIONS = { ignoreAttributes: false, attributeNamePrefix: '@_' } as const
+
+function parseTrackPoints(xmlContent: string): Array<{ lat: number; lon: number; ele: number }> {
+  const parser = new XMLParser(FXP_OPTIONS)
+  const doc = parser.parse(xmlContent)
+  const gpx = doc.gpx ?? doc
+  const trk = Array.isArray(gpx.trk) ? gpx.trk[0] : gpx.trk
+  if (!trk) throw new Error('No <trk> element found in GPX file.')
+  const seg = Array.isArray(trk.trkseg) ? trk.trkseg[0] : trk.trkseg
+  if (!seg) throw new Error('No <trkseg> element found in GPX file.')
+  const raw = Array.isArray(seg.trkpt) ? seg.trkpt : [seg.trkpt]
+  return raw.map((p: Record<string, unknown>) => ({
+    lat: parseFloat(p['@_lat'] as string),
+    lon: parseFloat(p['@_lon'] as string),
+    ele: parseFloat((p.ele as string) ?? '0') || 0,
+  }))
+}
+
 // Lightweight: parse just the first track point without computing the full course.
 // Used to backfill start_lat/start_lon on races uploaded before Phase 5.
 export function extractStartCoords(xmlContent: string): { lat: number; lon: number } | null {
-  const parser = new GpxParser()
-  parser.parse(xmlContent)
-  const first = parser.tracks[0]?.points[0]
-  if (!first) return null
-  return { lat: first.lat, lon: first.lon }
+  try {
+    const pts = parseTrackPoints(xmlContent)
+    const first = pts[0]
+    if (!first) return null
+    return { lat: first.lat, lon: first.lon }
+  } catch {
+    return null
+  }
 }
 
 function validateGpxContent(xmlContent: string): void {
@@ -159,23 +180,20 @@ function validateGpxContent(xmlContent: string): void {
 export function parseGpx(xmlContent: string): ParsedCourse {
   validateGpxContent(xmlContent)
 
-  const parser = new GpxParser()
-  parser.parse(xmlContent)
-
-  const track = parser.tracks[0]
-  if (!track || track.points.length < 2) {
+  const trackPoints = parseTrackPoints(xmlContent)
+  if (trackPoints.length < 2) {
     throw new Error('GPX file must contain at least one track with 2+ points')
   }
 
-  const startLat = track.points[0].lat
-  const startLon = track.points[0].lon
-  const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: track.points[0].ele ?? 0 }]
+  const startLat = trackPoints[0].lat
+  const startLon = trackPoints[0].lon
+  const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: trackPoints[0].ele }]
   let cumulativeM = 0
-  for (let i = 1; i < track.points.length; i++) {
-    const prev = track.points[i - 1]
-    const curr = track.points[i]
+  for (let i = 1; i < trackPoints.length; i++) {
+    const prev = trackPoints[i - 1]
+    const curr = trackPoints[i]
     cumulativeM += haversineM(prev.lat, prev.lon, curr.lat, curr.lon)
-    rawPoints.push({ distanceM: cumulativeM, elevationM: curr.ele ?? 0 })
+    rawPoints.push({ distanceM: cumulativeM, elevationM: curr.ele })
   }
 
   const resampled = resample(rawPoints, RESAMPLE_M)

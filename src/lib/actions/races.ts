@@ -113,7 +113,7 @@ export async function updateRaceAction(input: {
     race_description: input.raceDescription?.trim() || null,
     lap_count: input.lapCount ?? null,
     lap_mode: input.lapMode ?? null,
-  }).eq('id', input.raceId)
+  }).eq('id', input.raceId).eq('user_id', user.id)
 
   if (error) return { error: error.message }
 

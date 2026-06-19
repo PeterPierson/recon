@@ -26,6 +26,13 @@ export async function processGpxAction(raceId: string, storagePath: string) {
     return { error: 'Race not found or access denied.' }
   }
 
+  // Reject paths that don't match the expected pattern to prevent path confusion.
+  // Storage RLS also enforces this, but explicit checks are clearer.
+  const expectedPath = `${user.id}/${raceId}.gpx`
+  if (storagePath !== expectedPath) {
+    return { error: 'Invalid storage path.' }
+  }
+
   // Download GPX from Supabase Storage
   const { data: fileData, error: dlErr } = await supabase.storage
     .from('gpx-files')

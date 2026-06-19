@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { validatePublicUrl } from '@/lib/security/ssrf'
 
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
@@ -40,6 +41,11 @@ export type FetchResult =
 // tier. When built, it slots in here: importRaceAction detects a 'shell' result and retries
 // with the headless fetcher before giving up. No other code changes needed.
 export async function fetchRacePage(url: string): Promise<FetchResult> {
+  const ssrf = await validatePublicUrl(url)
+  if ('error' in ssrf) {
+    return { status: 'error', reason: ssrf.error }
+  }
+
   let response: Response
   try {
     response = await fetch(url, {

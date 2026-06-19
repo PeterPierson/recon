@@ -19,8 +19,10 @@ export async function completeOnboarding(formData: FormData): Promise<{ error?: 
 
   const weight_kg = parseWeightToKg(weightRaw, unitPreference)
   const gear_weight_kg = parseWeightToKg(gearWeightRaw, unitPreference)
-  const age = ageRaw ? parseInt(ageRaw, 10) || null : null
-  const ftp = ftpRaw ? parseInt(ftpRaw, 10) || null : null
+  const ageNum = ageRaw ? parseInt(ageRaw, 10) : NaN
+  const age = !isNaN(ageNum) && ageNum >= 1 && ageNum <= 120 ? ageNum : null
+  const ftpNum = ftpRaw ? parseInt(ftpRaw, 10) : NaN
+  const ftp = !isNaN(ftpNum) && ftpNum >= 10 && ftpNum <= 2000 ? ftpNum : null
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await supabase.from('profiles').update({
