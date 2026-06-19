@@ -18,8 +18,9 @@ export async function createClient() {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)
             )
-          } catch {
-            // Called from a Server Component — middleware will handle refreshing the session.
+          } catch (e) {
+            // Expected in Server Components (read-only cookies). Unexpected elsewhere.
+            console.error('[supabase/server] setAll failed — session cookies may not be written:', e)
           }
         },
       },
