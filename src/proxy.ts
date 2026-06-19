@@ -30,6 +30,19 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
+  // Admin route: layer-2 guard (layer 1 is requireAdmin() in the page itself)
+  if (pathname.startsWith('/admin')) {
+    const adminIds = (process.env.ADMIN_USER_IDS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (!user || !adminIds.includes(user.id)) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/not-found'
+      return NextResponse.rewrite(url)
+    }
+  }
+
   const isProtected =
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/profile') ||
