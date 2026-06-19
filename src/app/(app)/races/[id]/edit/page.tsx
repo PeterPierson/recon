@@ -2,7 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { distanceToDisplay, elevationToDisplay, type UnitPreference } from '@/lib/units'
-import { NewRaceForm, type RaceInitialValues } from '@/app/races/new/NewRaceForm'
+import { NewRaceForm, type RaceInitialValues } from '@/app/(app)/races/new/NewRaceForm'
 
 export default async function EditRacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
