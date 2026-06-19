@@ -16,6 +16,8 @@ interface Props {
   missingInputs: string[]
   unitPref: UnitPreference
   profilePoints: ProfilePt[]
+  lapCount?: number | null
+  lapMode?: string | null
 }
 
 function segmentLabel(startKm: number, endKm: number, unitPref: UnitPreference): string {
@@ -32,7 +34,7 @@ function rpeLabel(rpe: number): string {
   return 'max'
 }
 
-export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: Props) {
+export function PacingSection({ plan, missingInputs, unitPref, profilePoints, lapCount, lapMode }: Props) {
   const [assumptionsOpen, setAssumptionsOpen] = useState(false)
 
   if (missingInputs.length > 0) {
@@ -59,6 +61,10 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
 
   const a = plan.assumptions
   const confidenceLabel = plan.power_source === 'ftp' ? 'medium' : 'low data'
+  const isLapped = lapMode === 'per_lap' && lapCount && lapCount > 1
+  // One-lap time (before multiplication) for the annotation
+  const perLapLowS  = isLapped ? Math.round(plan.total_time_low_s  / lapCount!) : null
+  const perLapHighS = isLapped ? Math.round(plan.total_time_high_s / lapCount!) : null
 
   return (
     <section className="mb-12">
@@ -79,6 +85,11 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
             <span className="text-[#707070] mx-2">–</span>
             <span className="text-[#ff7a45] text-2xl font-medium">{formatTotalTime(plan.total_time_high_s)}</span>
           </div>
+          {isLapped && perLapLowS !== null && perLapHighS !== null && (
+            <div className="mono text-[10px] text-[#707070] mt-1.5">
+              {formatTotalTime(perLapLowS)} – {formatTotalTime(perLapHighS)} per lap × {lapCount} laps
+            </div>
+          )}
         </div>
         <div>
           <div className="label mb-2">Confidence</div>
@@ -106,7 +117,9 @@ export function PacingSection({ plan, missingInputs, unitPref, profilePoints }: 
         {/* Header row */}
         <div className="grid grid-cols-[1fr_auto_auto_auto_auto] sm:grid-cols-[80px_1fr_auto_auto_auto_auto] gap-4 px-5 py-3 border-b border-[#222222] bg-[#121212]">
           <div className="hidden sm:block" />
-          <div className="label">Segment</div>
+          <div className="label">
+            {isLapped ? `Segment · per lap` : 'Segment'}
+          </div>
           <div className="label text-right hidden md:block">Grade</div>
           <div className="label text-right">Target</div>
           <div className="label text-right">Zone</div>

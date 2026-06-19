@@ -4,19 +4,34 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { createRaceAction } from '@/lib/actions/races'
+import { createRaceAction, updateRaceAction } from '@/lib/actions/races'
 import { processGpxAction } from '@/lib/actions/gpx'
 import { distanceUnit, elevationUnit, type UnitPreference } from '@/lib/units'
+
+export interface RaceInitialValues {
+  name: string
+  raceDate: string
+  location: string
+  discipline: string
+  raceDescription: string
+  distanceDisplay: string
+  elevationDisplay: string
+  lapMode: 'total' | 'per_lap'
+  lapCount: string
+}
 
 interface NewRaceFormProps {
   unitPref: UnitPreference
   userId: string
   sourceUrl?: string | null
+  mode?: 'create' | 'edit'
+  raceId?: string
+  initialValues?: RaceInitialValues
 }
 
 type SubmitPhase = 'idle' | 'creating' | 'uploading' | 'processing'
 
-export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormProps) {
+export function NewRaceForm({ unitPref, userId, sourceUrl = null, mode = 'create', raceId, initialValues }: NewRaceFormProps) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [, startTransition] = useTransition()
@@ -25,7 +40,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
   const [gpxError, setGpxError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [phase, setPhase] = useState<SubmitPhase>('idle')
-  const [lapMode, setLapMode] = useState<'total' | 'per_lap'>('total')
+  const [lapMode, setLapMode] = useState<'total' | 'per_lap'>(initialValues?.lapMode ?? 'total')
 
   function handleGpxSelect(file: File) {
     setGpxError(null)
@@ -63,6 +78,28 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
         elevationRaw = Math.round(lapElev * lapCount).toString()
       }
 
+      if (mode === 'edit' && raceId) {
+        const result = await updateRaceAction({
+          raceId,
+          name: (data.get('name') as string) ?? '',
+          raceDate: (data.get('race_date') as string) || null,
+          location: (data.get('location') as string) || null,
+          distanceRaw,
+          elevationRaw,
+          discipline: ((data.get('discipline') as string) || null) as 'mtb' | 'gravel' | null,
+          raceDescription: (data.get('race_description') as string) || null,
+          lapCount: lapMode === 'per_lap' ? lapCount : null,
+          lapMode: lapMode === 'per_lap' ? 'per_lap' : null,
+        })
+        if ('error' in result) {
+          setFormError(result.error)
+          setPhase('idle')
+          return
+        }
+        router.push(`/races/${raceId}`)
+        return
+      }
+
       const result = await createRaceAction({
         name: (data.get('name') as string) ?? '',
         raceDate: (data.get('race_date') as string) || null,
@@ -82,10 +119,10 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
         return
       }
 
-      const { raceId } = result
+      const { raceId: newRaceId } = result
 
       if (gpxFile) {
-        const storagePath = `${userId}/${raceId}.gpx`
+        const storagePath = `${userId}/${newRaceId}.gpx`
         setPhase('uploading')
 
         const supabase = createClient()
@@ -95,18 +132,19 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
 
         if (!uploadErr) {
           setPhase('processing')
-          await processGpxAction(raceId, storagePath)
+          await processGpxAction(newRaceId, storagePath)
         }
         // GPX errors are soft — race is already created, user can re-upload from brief page
       }
 
-      router.push(`/races/${raceId}`)
+      router.push(`/races/${newRaceId}`)
     })
   }
 
   const isSubmitting = phase !== 'idle'
-  const buttonLabel =
-    phase === 'creating'
+  const buttonLabel = mode === 'edit'
+    ? (phase !== 'idle' ? 'Saving…' : 'Save changes →')
+    : phase === 'creating'
       ? 'Creating…'
       : phase === 'uploading'
         ? 'Uploading GPX…'
@@ -133,6 +171,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
             name="name"
             type="text"
             required
+            defaultValue={initialValues?.name ?? ''}
             placeholder="e.g. 25 Hours of Frog Hollow"
             disabled={isSubmitting}
             className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
@@ -148,6 +187,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
             id="race_date"
             name="race_date"
             type="date"
+            defaultValue={initialValues?.raceDate ?? ''}
             disabled={isSubmitting}
             className="bg-transparent text-base text-[#f5f5f5] outline-none [color-scheme:dark] focus:text-[#f5f5f5] disabled:opacity-50"
           />
@@ -162,6 +202,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
             id="location"
             name="location"
             type="text"
+            defaultValue={initialValues?.location ?? ''}
             placeholder="e.g. Hurricane, UT"
             disabled={isSubmitting}
             className="w-full bg-transparent text-base text-[#f5f5f5] outline-none placeholder:text-[#6e6e6e] focus:text-[#f5f5f5] disabled:opacity-50"
@@ -204,6 +245,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
                 type="number"
                 step="0.1"
                 min="0"
+                defaultValue={initialValues?.distanceDisplay ?? ''}
                 placeholder="0.0"
                 inputMode="decimal"
                 disabled={isSubmitting}
@@ -220,6 +262,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
                 type="number"
                 step="1"
                 min="0"
+                defaultValue={initialValues?.elevationDisplay ?? ''}
                 placeholder="0"
                 inputMode="numeric"
                 disabled={isSubmitting}
@@ -237,6 +280,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
                 type="number"
                 step="1"
                 min="1"
+                defaultValue={initialValues?.lapCount ?? ''}
                 placeholder="e.g. 3"
                 inputMode="numeric"
                 disabled={isSubmitting}
@@ -258,6 +302,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
             <select
               id="discipline"
               name="discipline"
+              defaultValue={initialValues?.discipline ?? ''}
               disabled={isSubmitting}
               className="cursor-pointer appearance-none bg-transparent text-base text-[#f5f5f5] outline-none disabled:opacity-50"
             >
@@ -275,8 +320,8 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
           </div>
         </div>
 
-        {/* Course GPX — optional */}
-        <div className="border-b border-[#222222] px-5 py-4">
+        {/* Course GPX — create mode only */}
+        {mode === 'create' && <div className="border-b border-[#222222] px-5 py-4">
           <label className="label mb-3 block">
             Course GPX{' '}
             <span className="text-[#4a4a4a] normal-case tracking-normal">— optional</span>
@@ -320,7 +365,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
           <p className="mt-2 text-xs text-[#4a4a4a]">
             Generates elevation profile and course metrics. Can also be uploaded from the race brief later.
           </p>
-        </div>
+        </div>}
 
         {/* Race description — optional */}
         <div className="px-5 py-4">
@@ -332,6 +377,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
             id="race_description"
             name="race_description"
             rows={5}
+            defaultValue={initialValues?.raceDescription ?? ''}
             placeholder="Paste race website copy, course notes, or prior-year reports…"
             disabled={isSubmitting}
             className="w-full resize-y bg-transparent text-sm text-[#f5f5f5] outline-none placeholder:text-[#4a4a4a] disabled:opacity-50"
@@ -351,7 +397,7 @@ export function NewRaceForm({ unitPref, userId, sourceUrl = null }: NewRaceFormP
           {buttonLabel}
         </button>
         {!isSubmitting && (
-          <Link href="/dashboard" className="link-muted text-sm">
+          <Link href={mode === 'edit' && raceId ? `/races/${raceId}` : '/dashboard'} className="link-muted text-sm">
             Cancel
           </Link>
         )}

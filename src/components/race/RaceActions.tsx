@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { archiveRaceAction, unarchiveRaceAction, deleteRaceAction } from '@/lib/actions/race-management'
 
 interface Props {
@@ -54,6 +55,15 @@ export function RaceActions({ raceId, isArchived }: Props) {
           <div
             className="absolute right-0 top-full mt-1 z-20 border border-[#2e2e2e] bg-[#121212] py-1 min-w-[160px]"
           >
+            {!isArchived && (
+              <Link
+                href={`/races/${raceId}/edit`}
+                onClick={() => setOpen(false)}
+                className="block w-full px-4 py-2.5 text-left mono text-xs text-[#b8b8b8] hover:text-[#f5f5f5] hover:bg-[#1a1a1a] transition-colors"
+              >
+                Edit race
+              </Link>
+            )}
             <button
               onClick={handleArchive}
               className="w-full px-4 py-2.5 text-left mono text-xs text-[#b8b8b8] hover:text-[#f5f5f5] hover:bg-[#1a1a1a] transition-colors"

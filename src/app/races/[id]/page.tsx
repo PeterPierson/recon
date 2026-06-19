@@ -66,8 +66,10 @@ function inputSignature(
   discipline: string | null,
   gearWeightKg?: number | null,
   age?: number | null,
+  lapCount?: number | null,
+  lapMode?: string | null,
 ): string {
-  const str = [gpxUrl ?? '', weightKg ?? '', ftp ?? '', experienceLevel ?? '', discipline ?? '', gearWeightKg ?? '', age ?? ''].join('|')
+  const str = [gpxUrl ?? '', weightKg ?? '', ftp ?? '', experienceLevel ?? '', discipline ?? '', gearWeightKg ?? '', age ?? '', lapCount ?? '', lapMode ?? ''].join('|')
   let h = 5381
   for (let i = 0; i < str.length; i++) {
     h = (((h << 5) + h) ^ str.charCodeAt(i)) >>> 0
@@ -136,7 +138,13 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
   } else if (!hasPower) {
     pacingMissing = ['FTP or experience level']
   } else {
-    // Compute pacing
+    const raceAny = race as Record<string, unknown>
+    const lapCount = raceAny.lap_count as number | null ?? null
+    const lapMode = raceAny.lap_mode as string | null ?? null
+    // GPX covers one lap; scale totals when the race repeats that loop N times
+    const effectiveLaps = lapMode === 'per_lap' && lapCount && lapCount > 1 ? lapCount : 1
+
+    // Compute pacing (always for one lap / the full GPX course)
     const plan = computePacing({
       distance_km: deterministic!.distance_km,
       climbs: deterministic!.climbs,
@@ -150,6 +158,13 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       age: (profile as Record<string, unknown>)?.age as number | null ?? null,
     })
 
+    // Scale total time estimates when the course repeats N laps
+    if (effectiveLaps > 1) {
+      plan.total_time_low_s  *= effectiveLaps
+      plan.total_time_mid_s  *= effectiveLaps
+      plan.total_time_high_s *= effectiveLaps
+    }
+
     const sig = inputSignature(
       race.gpx_url,
       profile!.weight_kg,
@@ -158,9 +173,28 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       race.discipline,
       (profile as Record<string, unknown>)?.gear_weight_kg as number | null ?? null,
       (profile as Record<string, unknown>)?.age as number | null ?? null,
+      lapCount,
+      lapMode,
     )
     plan.input_signature = sig
     pacingPlan = plan
+
+    // For lapped races: repeat the GPX segments for each lap so the fueling
+    // timeline distributes intake events across the full race distance.
+    const lapDistKm = deterministic!.distance_km
+    const fuelSegments = effectiveLaps > 1
+      ? Array.from({ length: effectiveLaps }, (_, i) =>
+          plan.segments.map(s => ({
+            start_km: s.start_km + i * lapDistKm,
+            end_km:   s.end_km   + i * lapDistKm,
+            estimated_time_s: s.estimated_time_s,
+          }))
+        ).flat()
+      : plan.segments.map(s => ({
+          start_km: s.start_km,
+          end_km:   s.end_km,
+          estimated_time_s: s.estimated_time_s,
+        }))
 
     // Compute fueling
     const fuel = computeFueling({
@@ -168,12 +202,8 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       duration_mid_s: plan.total_time_mid_s,
       duration_high_s: plan.total_time_high_s,
       weight_kg: profile!.weight_kg!,
-      segments: plan.segments.map(s => ({
-        start_km: s.start_km,
-        end_km: s.end_km,
-        estimated_time_s: s.estimated_time_s,
-      })),
-      total_distance_km: deterministic!.distance_km,
+      segments: fuelSegments,
+      total_distance_km: lapDistKm * effectiveLaps,
     })
     fuel.input_signature = sig
     fuelingPlan = fuel
@@ -383,6 +413,8 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
         missingInputs={pacingMissing}
         unitPref={unitPref}
         profilePoints={deterministic?.profile_points ?? []}
+        lapCount={(race as Record<string, unknown>).lap_count as number | null ?? null}
+        lapMode={(race as Record<string, unknown>).lap_mode as string | null ?? null}
       />
 
       {/* Section 04 — Fueling */}

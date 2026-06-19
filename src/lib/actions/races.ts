@@ -64,6 +64,64 @@ export async function createRaceAction(input: {
   return { raceId: race.id, userId: user.id }
 }
 
+export async function updateRaceAction(input: {
+  raceId: string
+  name: string
+  raceDate: string | null
+  location: string | null
+  distanceRaw: string
+  elevationRaw: string
+  discipline: 'mtb' | 'gravel' | null
+  raceDescription: string | null
+  lapCount?: number | null
+  lapMode?: 'per_lap' | 'total' | null
+}): Promise<{ success: true } | { error: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not authenticated.' }
+
+  // Ownership check
+  const { data: existing } = await supabase
+    .from('races')
+    .select('id')
+    .eq('id', input.raceId)
+    .eq('user_id', user.id)
+    .single()
+  if (!existing) return { error: 'Race not found or access denied.' }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('unit_preference')
+    .eq('id', user.id)
+    .single()
+  const unitPreference: UnitPreference = (profile?.unit_preference as UnitPreference) || 'imperial'
+
+  const name = input.name.trim()
+  if (!name) return { error: 'Race name is required.' }
+
+  const distance_km = parseDistanceToKm(input.distanceRaw, unitPreference)
+  const elevation_gain_m = parseElevationToM(input.elevationRaw, unitPreference)
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.from('races') as any).update({
+    name,
+    race_date: input.raceDate || null,
+    location: input.location?.trim() || null,
+    distance_km,
+    elevation_gain_m,
+    discipline: input.discipline || null,
+    race_description: input.raceDescription?.trim() || null,
+    lap_count: input.lapCount ?? null,
+    lap_mode: input.lapMode ?? null,
+  }).eq('id', input.raceId)
+
+  if (error) return { error: error.message }
+
+  revalidatePath(`/races/${input.raceId}`)
+  revalidatePath('/dashboard')
+  return { success: true }
+}
+
 export async function createRace(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
