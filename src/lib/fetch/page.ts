@@ -4,7 +4,7 @@ import { validatePublicUrl } from '@/lib/security/ssrf'
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 
-const FETCH_TIMEOUT_MS = 10_000
+const FETCH_TIMEOUT_MS = 25_000
 const MAX_TEXT_CHARS = 12_000
 const SHELL_TEXT_THRESHOLD = 300
 
@@ -41,7 +41,10 @@ export type FetchResult =
 // tier. When built, it slots in here: importRaceAction detects a 'shell' result and retries
 // with the headless fetcher before giving up. No other code changes needed.
 export async function fetchRacePage(url: string): Promise<FetchResult> {
+  const t0 = performance.now()
   const ssrf = await validatePublicUrl(url)
+  const t1 = performance.now()
+
   if ('error' in ssrf) {
     return { status: 'error', reason: ssrf.error }
   }
@@ -53,9 +56,17 @@ export async function fetchRacePage(url: string): Promise<FetchResult> {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
   } catch (err) {
+    const t2 = performance.now()
     const msg = err instanceof Error ? err.message : String(err)
+    console.error(
+      `[fetchRacePage] FAILED ${url} — DNS validation: ${(t1 - t0).toFixed(0)}ms, fetch: ${(t2 - t1).toFixed(0)}ms (budget: ${FETCH_TIMEOUT_MS}ms), error: ${msg}`,
+    )
     return { status: 'error', reason: `Network error: ${msg}` }
   }
+  const t2 = performance.now()
+  console.log(
+    `[fetchRacePage] ${url} — DNS validation: ${(t1 - t0).toFixed(0)}ms, fetch: ${(t2 - t1).toFixed(0)}ms, HTTP ${response.status}`,
+  )
 
   if (!response.ok) {
     return { status: 'error', reason: `HTTP ${response.status} from ${url}` }
