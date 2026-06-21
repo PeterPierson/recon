@@ -1,9 +1,11 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { importRaceAction, confirmImportAction, type ImportActionResult } from '@/lib/actions/import'
+import { processGpxAction } from '@/lib/actions/gpx'
+import { createClient } from '@/lib/supabase/client'
 import { kmToMi, mToFt, distanceUnit, elevationUnit, type UnitPreference } from '@/lib/units'
 import type { MeasurementExtraction, FieldExtraction } from '@/lib/ai/extract'
 
@@ -141,19 +143,32 @@ function FieldNote({ text }: { text: string }) {
 
 // ── Review phase ─────────────────────────────────────────────────────────────
 
+function validateGpxFile(file: File): string | null {
+  const lower = file.name.toLowerCase()
+  if (!lower.endsWith('.gpx') && !lower.endsWith('.xml')) return 'File must be a .gpx or .xml file.'
+  if (file.size > 10 * 1024 * 1024) return 'File is too large. Max 10 MB.'
+  return null
+}
+
 function ReviewPhase({
   result,
   unitPref,
+  userId,
   onBack,
 }: {
   result: ImportActionResult
   unitPref: UnitPreference
+  userId: string
   onBack: () => void
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [formError, setFormError] = useState<string | null>(null)
   const [lapMode, setLapMode] = useState<'total' | 'per_lap'>('total')
+  const [pendingGpxFile, setPendingGpxFile] = useState<File | null>(null)
+  const [gpxError, setGpxError] = useState<string | null>(null)
+  const [gpxUploadState, setGpxUploadState] = useState<'idle' | 'uploading' | 'error'>('idle')
+  const gpxInputRef = useRef<HTMLInputElement>(null)
 
   const { fields, distance_km, elevation_gain_m, gpxDirectUrl, thirdPartyViewer, pageText, sourceUrl } = result
 
@@ -207,9 +222,33 @@ function ReviewPhase({
 
       if ('error' in result2) {
         setFormError(result2.error)
-      } else {
-        router.push(`/races/${result2.raceId}`)
+        return
       }
+
+      const { raceId } = result2
+
+      if (pendingGpxFile) {
+        setGpxUploadState('uploading')
+        const supabase = createClient()
+        const storagePath = `${userId}/${raceId}.gpx`
+        const { error: uploadErr } = await supabase.storage
+          .from('gpx-files')
+          .upload(storagePath, pendingGpxFile, { upsert: true, contentType: 'application/gpx+xml' })
+        if (uploadErr) {
+          setGpxUploadState('error')
+          setFormError('Race created, but the course file couldn\'t be uploaded — you can add it from the brief.')
+          await new Promise(r => setTimeout(r, 2500))
+        } else {
+          const parseResult = await processGpxAction(raceId, storagePath)
+          if (parseResult?.error) {
+            setGpxUploadState('error')
+            setFormError('Race created, but the course file couldn\'t be processed — you can add it from the brief.')
+            await new Promise(r => setTimeout(r, 2500))
+          }
+        }
+      }
+
+      router.push(`/races/${raceId}`)
     })
   }
 
@@ -263,6 +302,55 @@ function ReviewPhase({
               </span>
             </div>
           </div>
+        </div>
+      )}
+
+      {!gpxDirectUrl && !thirdPartyViewer && (
+        <div className="mb-5 border border-[#2e2e2e] px-4 py-3">
+          <div className="label mb-2">Course file</div>
+          <input
+            ref={gpxInputRef}
+            type="file"
+            accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (!file) return
+              const err = validateGpxFile(file)
+              if (err) { setGpxError(err); return }
+              setGpxError(null)
+              setPendingGpxFile(file)
+              e.target.value = ''
+            }}
+          />
+          {pendingGpxFile ? (
+            <div className="flex items-center gap-3">
+              <span className="mono text-xs text-[#b8b8b8]">{pendingGpxFile.name}</span>
+              <button
+                type="button"
+                onClick={() => setPendingGpxFile(null)}
+                disabled={isPending}
+                className="mono text-xs text-[#707070] transition-colors hover:text-[#b8b8b8] disabled:opacity-40"
+              >
+                × Remove
+              </button>
+            </div>
+          ) : (
+            <div>
+              <p className="mb-2 text-xs text-[#707070]">
+                No course file found — attach your GPX (optional).
+              </p>
+              <button
+                type="button"
+                onClick={() => gpxInputRef.current?.click()}
+                disabled={isPending}
+                className="mono text-xs text-[#707070] transition-colors hover:text-[#b8b8b8] disabled:opacity-40"
+              >
+                ↑ Browse GPX…
+              </button>
+            </div>
+          )}
+          {gpxError && <div className="mono mt-2 text-xs text-[#ff6b6b]">{gpxError}</div>}
         </div>
       )}
 
@@ -462,10 +550,16 @@ function ReviewPhase({
       <div className="mt-8 flex flex-wrap items-center gap-6">
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || gpxUploadState === 'uploading' || gpxUploadState === 'error'}
           className="border border-[#ff7a45] px-6 py-2.5 min-h-[44px] text-sm font-medium text-[#ff7a45] transition-colors hover:bg-[rgba(255,122,69,0.08)] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {isPending ? 'Creating race…' : 'Confirm and create race →'}
+          {isPending
+            ? 'Creating race…'
+            : gpxUploadState === 'uploading'
+              ? 'Attaching course file…'
+              : gpxUploadState === 'error'
+                ? 'Redirecting…'
+                : 'Confirm and create race →'}
         </button>
         {!isPending && (
           <button
@@ -492,6 +586,7 @@ export function ImportFlow({ unitPref, userId }: ImportFlowProps) {
       <ReviewPhase
         result={importResult}
         unitPref={unitPref}
+        userId={userId}
         onBack={() => {
           setPhase('url-input')
           setImportResult(null)
