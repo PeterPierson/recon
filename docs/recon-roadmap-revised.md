@@ -134,6 +134,14 @@ the terms get the billing/subscription/refund language.
   deploys cover that) and zod validation across all server actions.
 - **Landing-page 3D:** the hero animation can be enriched later; the static page stands on its
   own now.
+- **Race-Day Mode navigation/presentation pass:** Race-Day Mode is built as a section inside the
+  race brief (section 07) for now — that's a build-it-first placement, not its final home. Later,
+  give it a proper presentation: make it VERY prominent on a race the day before / day of (e.g. a
+  dedicated race-day view that takes over, surfaced front-and-center on the dashboard and the race
+  when the race is imminent), and a cleaner in-race placement (e.g. a Brief vs Race Day toggle)
+  the rest of the time. Not a global top-bar tab — it's race-specific, so the top bar (which is
+  global) can't answer "which race?". Do this pass after Phase 8's features all work; check the
+  original v5 design for navigation intent.
 
 ---
 
