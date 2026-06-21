@@ -72,28 +72,34 @@ const DEFAULT_BIKE_WEIGHT_KG: Record<string, number> = {
 /**
  * Parse a user-entered tire size string and return width in inches.
  *
- * Handles:
- *   "2.4"       → 2.4 in   (plain decimal inches, MTB)
- *   "29x2.35"   → 2.35 in  (wheel × width, MTB)
+ * Accepted formats:
+ *   "2.4"       → 2.4 in   (decimal < 10 → inches; covers all real tire widths)
+ *   "29x2.35"   → 2.35 in  (wheel×width, MTB — extracts the width half)
  *   "27.5x2.4"  → 2.4 in
- *   "700x40"    → 1.575 in (wheel × width mm, gravel)
+ *   "700x40"    → 1.575 in (wheel×width mm — extracts width, >=10 → mm)
  *   "700×40"    → 1.575 in (unicode ×)
- *   "45mm"      → 1.772 in
- *   "40c" "38C" → gravel road convention, width in mm
+ *   "45mm"      → 1.772 in (explicit mm suffix)
+ *   "40c" "38C" → 1.575 in (road/gravel convention, always mm)
+ *
+ * NOT accepted (returns null):
+ *   "29"  — bare integer ≥ 10 without a unit is ambiguous: 29-inch wheel diameter
+ *           or 29 mm tire? The parser cannot safely distinguish them.
+ *           Use "29×2.35" or just "2.35" for an MTB, or "29mm" if you mean 29 mm.
+ *   "40"  — same ambiguity; use "40mm" for a 40 mm gravel tire.
  */
 export function parseTireWidthIn(str: string | null | undefined): number | null {
   if (!str) return null
   const s = str.trim()
 
-  // "WheelxWidth" — take the second number
+  // "WheelxWidth" — take the second number (the tire width, not the wheel diameter)
   const xMatch = s.match(/[\d.]+\s*[x×]\s*(\d+\.?\d*)/i)
   if (xMatch) {
     const w = parseFloat(xMatch[1])
     if (isNaN(w) || w <= 0) return null
-    return w > 20 ? w / 25.4 : w
+    return w >= 10 ? w / 25.4 : w  // ≥10 on the width side → mm; <10 → inches
   }
 
-  // "45mm" or "40c" / "38C" — always mm
+  // "45mm" or "40c" / "38C" — explicit unit means definitely mm
   const unitMatch = s.match(/^(\d+\.?\d*)\s*(?:mm|c)$/i)
   if (unitMatch) {
     const w = parseFloat(unitMatch[1])
@@ -101,12 +107,16 @@ export function parseTireWidthIn(str: string | null | undefined): number | null 
     return w / 25.4
   }
 
-  // Plain number: "2.4" or "45"
-  const numMatch = s.match(/^(\d+\.?\d*)/)
+  // Plain number with no unit and no ×-separator:
+  //   < 10  → clearly inches (all real tire widths are 0.9"–4.0")
+  //   ≥ 10  → AMBIGUOUS: could be mm tire width (28mm, 40mm) or wheel diameter (29").
+  //            Return null and let the engine surface a format-hint error.
+  const numMatch = s.match(/^(\d+\.?\d*)$/)
   if (numMatch) {
     const w = parseFloat(numMatch[1])
     if (isNaN(w) || w <= 0) return null
-    return w > 20 ? w / 25.4 : w
+    if (w >= 10) return null  // require explicit format ("40mm", "29×2.35", etc.)
+    return w
   }
 
   return null
@@ -148,8 +158,8 @@ export function computeGearCall(inputs: GearCallInputs): GearCallResult {
     const frontWidthIn = parseTireWidthIn(inputs.tireSizeFront)
     const rearWidthIn  = parseTireWidthIn(inputs.tireSizeRear)
 
-    if (!frontWidthIn) missing.push('front tire size (add to garage)')
-    if (!rearWidthIn)  missing.push('rear tire size (add to garage)')
+    if (!frontWidthIn) missing.push('front tire size — add to garage (format: "2.35" or "29×2.35" for MTB, "700×40" or "40mm" for gravel)')
+    if (!rearWidthIn)  missing.push('rear tire size — add to garage (format: "2.4" or "29×2.4" for MTB, "700×42" or "42mm" for gravel)')
 
     if (frontWidthIn && rearWidthIn) {
       const fCenter = (systemLbs * FRONT_FRACTION) / (frontWidthIn * c.front) * sf

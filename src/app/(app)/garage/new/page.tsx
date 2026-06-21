@@ -149,7 +149,7 @@ function BikeForm({
           label="Front tire size"
           name="tire_size_front"
           defaultValue={defaults?.tire_size_front ?? undefined}
-          placeholder="e.g. 2.35, 700×40"
+          placeholder="MTB: 2.35 or 29×2.35 · Gravel: 700×40 or 40mm"
           optional
         />
         <BikeField
@@ -164,7 +164,7 @@ function BikeForm({
           label="Rear tire size"
           name="tire_size_rear"
           defaultValue={defaults?.tire_size_rear ?? undefined}
-          placeholder="e.g. 2.4, 700×42"
+          placeholder="MTB: 2.4 or 29×2.4 · Gravel: 700×42 or 42mm"
           optional
         />
         <BikeField

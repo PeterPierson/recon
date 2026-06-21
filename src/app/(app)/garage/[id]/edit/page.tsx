@@ -152,7 +152,7 @@ export default async function EditBikePage({
             label="Front tire size"
             name="tire_size_front"
             defaultValue={bike.tire_size_front ?? undefined}
-            placeholder="e.g. 2.35"
+            placeholder="MTB: 2.35 or 29×2.35 · Gravel: 700×40 or 40mm"
             optional
           />
           <BikeField
@@ -167,7 +167,7 @@ export default async function EditBikePage({
             label="Rear tire size"
             name="tire_size_rear"
             defaultValue={bike.tire_size_rear ?? undefined}
-            placeholder="e.g. 2.4"
+            placeholder="MTB: 2.4 or 29×2.4 · Gravel: 700×42 or 42mm"
             optional
           />
           <BikeField
