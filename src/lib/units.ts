@@ -102,3 +102,25 @@ export function displayPrecipitation(mm: number | null, pref: UnitPreference): s
     ? `${(mm * 0.0394).toFixed(1)} in`
     : `${mm} mm`
 }
+
+// ─── Tire pressure ───────────────────────────────────────────────────────────
+// Always stored kPa; always displayed psi (universal cycling standard).
+
+export const kpaToPsi = (kpa: number): number => kpa / 6.89476
+export const psiToKpa = (psi: number): number => psi * 6.89476
+
+export function displayPressure(kpa: number | null, _pref?: UnitPreference): string {
+  if (kpa === null) return '—'
+  return `${kpaToPsi(kpa).toFixed(1)} psi`
+}
+
+export function parsePressureToKpa(value: string): number | null {
+  const n = parseFloat(value)
+  if (isNaN(n) || n <= 0) return null
+  return psiToKpa(n)
+}
+
+export function pressureToDisplay(kpa: number | null): string {
+  if (kpa === null) return ''
+  return kpaToPsi(kpa).toFixed(1)
+}

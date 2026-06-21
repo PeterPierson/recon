@@ -7,6 +7,8 @@ import { getForecast, getNormals } from '@/lib/weather/provider'
 import { geocodeLocation } from '@/lib/weather/geocode'
 import { extractStartCoords } from '@/lib/gpx/parse'
 import { interpretWeatherWithAI } from '@/lib/ai/weather-analysis'
+import { AI_CONFIG } from '@/lib/ai/config'
+import { checkUsageLimit, logUsageEvent } from '@/lib/ai/usage'
 import type { WeatherData, LatLon } from '@/lib/weather/types'
 import type { Json } from '@/lib/database.types'
 
@@ -156,12 +158,23 @@ export async function fetchWeatherAction(raceId: string): Promise<{ success?: bo
     if (withinHorizon) {
       const forecast = await getForecast(coords.lat, coords.lon, race.race_date)
 
-      // AI interpretation: only when real forecast exists
+      // AI interpretation: only when real forecast exists.
+      // If usage limit is hit, skip silently — weather data without AI insights is still useful.
+      const { data: profile } = await supabase.from('profiles').select('tier').eq('id', user.id).maybeSingle()
+      const tier = (profile as { tier?: string } | null)?.tier ?? 'free'
+      const aiLimit = await checkUsageLimit(supabase, user.id, 'weather-analysis', tier)
+
       const pacing = brief?.pacing_strategy_json as Record<string, unknown> | null
       const segments = (pacing?.segments as unknown[]) ?? []
-      const aiClaims = await interpretWeatherWithAI(forecast, segments)
-      if (aiClaims.length > 0) {
-        forecast.ai_interpretation = aiClaims
+
+      if (aiLimit.allowed) {
+        const { claims: aiClaims, usage } = await interpretWeatherWithAI(forecast, segments)
+        if (aiClaims.length > 0) {
+          forecast.ai_interpretation = aiClaims
+        }
+        try {
+          await logUsageEvent(supabase, user.id, 'weather-analysis', AI_CONFIG.analysisModel, usage.input_tokens, usage.output_tokens)
+        } catch { /* intentionally swallowed */ }
       }
 
       weatherData = {

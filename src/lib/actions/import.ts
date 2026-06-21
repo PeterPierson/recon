@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { fetchRacePage, type ThirdPartyViewer } from '@/lib/fetch/page'
 import { extractRaceFields, toMetricDistance, toMetricElevation, type ExtractionResult } from '@/lib/ai/extract'
+import { AI_CONFIG } from '@/lib/ai/config'
+import { checkUsageLimit, logUsageEvent, USAGE_LIMITS } from '@/lib/ai/usage'
 import { createRaceAction } from '@/lib/actions/races'
 import { processGpxAction } from '@/lib/actions/gpx'
 import { validatePublicUrl } from '@/lib/security/ssrf'
@@ -51,6 +53,18 @@ export async function importRaceAction(
     return { status: 'failed', sourceUrl: url, message: 'Too many imports in the last hour. Try again later.' }
   }
 
+  // Check monthly AI usage limit for URL extraction
+  const { data: profile } = await supabase.from('profiles').select('tier').eq('id', user.id).maybeSingle()
+  const tier = (profile as { tier?: string } | null)?.tier ?? 'free'
+  const limit = await checkUsageLimit(supabase, user.id, 'url-extraction', tier)
+  if (!limit.allowed) {
+    return {
+      status: 'failed',
+      sourceUrl: url,
+      message: `You've used your ${USAGE_LIMITS[tier]['url-extraction']} URL imports this month — resets on ${limit.resetDate}.`,
+    }
+  }
+
   const fetchResult = await fetchRacePage(url)
 
   if (fetchResult.status === 'error') {
@@ -68,7 +82,12 @@ export async function importRaceAction(
 
   const { text, gpxLinks, thirdPartyViewers } = fetchResult
 
-  const fields = await extractRaceFields(text, url)
+  const { result: fields, usage } = await extractRaceFields(text, url)
+
+  // Log usage event — best-effort, never fails the request
+  try {
+    await logUsageEvent(supabase, user.id, 'url-extraction', AI_CONFIG.extractionModel, usage.input_tokens, usage.output_tokens)
+  } catch { /* intentionally swallowed */ }
 
   // Merge AI-spotted GPX URL (secondary) with href-scan results (primary)
   const gpxDirectUrl =

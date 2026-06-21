@@ -90,10 +90,160 @@ export default async function AdminPage() {
         {/* 02 + 03 Charts (client component) */}
         <AdminCharts signupsPerDay={data.signupsPerDay} racesPerDay={data.racesPerDay} />
 
-        {/* 04 RECENT ACTIVITY */}
+        {/* 04 AI COST (30 days) */}
         <section>
           <div className="flex items-center gap-3 mb-4">
             <span className="label">04</span>
+            <span className="label">AI cost — last 30 days</span>
+          </div>
+          <div className="space-y-4">
+            {/* Summary row */}
+            <div className="border border-[#222222]">
+              <div className="grid grid-cols-2 md:grid-cols-3 divide-x divide-[#222222]">
+                <div className="px-6 py-5">
+                  <div className="label mb-2">Total calls</div>
+                  <div
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontFeatureSettings: "'tnum' 1, 'zero' 1",
+                      fontSize: '28px',
+                      fontWeight: 500,
+                      color: '#f5f5f5',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {data.aiCost.totalCalls.toLocaleString()}
+                  </div>
+                </div>
+                <div className="px-6 py-5">
+                  <div className="label mb-2">Est. cost (USD)</div>
+                  <div
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontFeatureSettings: "'tnum' 1, 'zero' 1",
+                      fontSize: '28px',
+                      fontWeight: 500,
+                      color: data.aiCost.totalCostUsd > 5 ? '#ff7a45' : '#f5f5f5',
+                      lineHeight: 1,
+                    }}
+                  >
+                    ${data.aiCost.totalCostUsd.toFixed(2)}
+                  </div>
+                </div>
+                <div className="px-6 py-5 hidden md:block">
+                  <div className="label mb-2">Period</div>
+                  <div
+                    style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: '14px',
+                      color: '#707070',
+                    }}
+                  >
+                    {data.aiCost.periodDays}d
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {data.aiCost.totalCalls > 0 && (
+              <div className="grid md:grid-cols-2 gap-4">
+                {/* By endpoint */}
+                <div className="border border-[#222222]">
+                  <div className="border-b border-[#222222] px-4 py-2.5">
+                    <span className="label">By endpoint</span>
+                  </div>
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-[#1a1a1a]">
+                        {['Endpoint', 'Calls', 'Cost'].map((h) => (
+                          <th key={h} className="px-4 py-2 text-left" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#4a4a4a', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 400 }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.aiCost.byEndpoint.map((row) => (
+                        <tr key={row.endpoint} className="border-b border-[#1a1a1a] last:border-0">
+                          <td className="px-4 py-2 text-sm text-[#b8b8b8]">{row.endpoint}</td>
+                          <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>{row.calls}</td>
+                          <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>${row.cost.toFixed(3)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* By model */}
+                <div className="border border-[#222222]">
+                  <div className="border-b border-[#222222] px-4 py-2.5">
+                    <span className="label">By model</span>
+                  </div>
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-[#1a1a1a]">
+                        {['Model', 'In tokens', 'Out tokens', 'Cost'].map((h) => (
+                          <th key={h} className="px-4 py-2 text-left" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#4a4a4a', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 400 }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.aiCost.byModel.map((row) => (
+                        <tr key={row.model} className="border-b border-[#1a1a1a] last:border-0">
+                          <td className="px-4 py-2 text-xs text-[#b8b8b8] truncate max-w-0" style={{ width: '40%' }}>{row.model}</td>
+                          <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>{row.inputTokens.toLocaleString()}</td>
+                          <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>{row.outputTokens.toLocaleString()}</td>
+                          <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>${row.cost.toFixed(3)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {data.aiCost.topUsers.length > 0 && (
+              <div className="border border-[#222222]">
+                <div className="border-b border-[#222222] px-4 py-2.5">
+                  <span className="label">Top users by spend</span>
+                </div>
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-[#1a1a1a]">
+                      {['User ID', 'Calls', 'Cost'].map((h) => (
+                        <th key={h} className="px-4 py-2 text-left" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#4a4a4a', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 400 }}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.aiCost.topUsers.map((row) => (
+                      <tr key={row.userId} className="border-b border-[#1a1a1a] last:border-0">
+                        <td className="px-4 py-2 truncate max-w-0" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10.5px', color: '#707070', width: '60%' }}>{row.userId}</td>
+                        <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>{row.calls}</td>
+                        <td className="px-4 py-2" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#707070' }}>${row.cost.toFixed(3)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {data.aiCost.totalCalls === 0 && (
+              <div className="border border-[#222222] px-4 py-6">
+                <div className="label text-center">No AI calls recorded yet</div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 05 RECENT ACTIVITY */}
+        <section>
+          <div className="flex items-center gap-3 mb-4">
+            <span className="label">05</span>
             <span className="label">Recent activity</span>
           </div>
           <div className="grid md:grid-cols-2 gap-6">

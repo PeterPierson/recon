@@ -171,7 +171,17 @@ function validateExtraction(raw: ExtractionResult): ExtractionResult {
   }
 }
 
-async function callExtractionAPI(pageText: string, pageUrl: string): Promise<ExtractionResult> {
+export interface AIUsage {
+  input_tokens: number
+  output_tokens: number
+}
+
+interface CallExtractionResult {
+  result: ExtractionResult
+  usage: AIUsage
+}
+
+async function callExtractionAPI(pageText: string, pageUrl: string): Promise<CallExtractionResult> {
   const response = await client.messages.create({
     model: AI_CONFIG.extractionModel,
     max_tokens: 1024,
@@ -186,13 +196,27 @@ async function callExtractionAPI(pageText: string, pageUrl: string): Promise<Ext
   if (!toolUseBlock) throw new Error('No tool_use block in extraction response')
 
   const parsed = ExtractionSchema.parse(toolUseBlock.input)
-  return validateExtraction(parsed)
+  return {
+    result: validateExtraction(parsed),
+    usage: { input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens },
+  }
+}
+
+const NULL_EXTRACTION: ExtractionResult = {
+  name: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
+  race_date: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
+  location: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
+  distance: { value: null, unit: null, source_excerpt: null, confidence: 'insufficient_data' },
+  elevation_gain: { value: null, unit: null, source_excerpt: null, confidence: 'insufficient_data' },
+  discipline: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
+  gpx_url: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
 }
 
 export async function extractRaceFields(
   pageText: string,
   pageUrl: string,
-): Promise<ExtractionResult> {
+): Promise<{ result: ExtractionResult; usage: AIUsage }> {
+  const zero: AIUsage = { input_tokens: 0, output_tokens: 0 }
   try {
     return await callExtractionAPI(pageText, pageUrl)
   } catch {
@@ -200,15 +224,7 @@ export async function extractRaceFields(
     try {
       return await callExtractionAPI(pageText, pageUrl)
     } catch {
-      return {
-        name: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
-        race_date: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
-        location: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
-        distance: { value: null, unit: null, source_excerpt: null, confidence: 'insufficient_data' },
-        elevation_gain: { value: null, unit: null, source_excerpt: null, confidence: 'insufficient_data' },
-        discipline: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
-        gpx_url: { value: null, source_excerpt: null, confidence: 'insufficient_data' },
-      }
+      return { result: NULL_EXTRACTION, usage: zero }
     }
   }
 }

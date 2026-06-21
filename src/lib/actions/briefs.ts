@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { analyzeCourseWithAI } from '@/lib/ai/course-analysis'
 import type { CourseAnalysisInput } from '@/lib/ai/course-analysis'
+import { AI_CONFIG } from '@/lib/ai/config'
+import { checkUsageLimit, logUsageEvent, USAGE_LIMITS } from '@/lib/ai/usage'
 import type { Json } from '@/lib/database.types'
 
 export async function saveDescriptionAction(raceId: string, description: string) {
@@ -80,7 +82,17 @@ export async function runAnalysisAction(raceId: string) {
     raceDescription: race.race_description ?? null,
   }
 
-  const claims = await analyzeCourseWithAI(input)
+  // Check monthly AI usage limit before calling the API
+  const { data: profile } = await supabase.from('profiles').select('tier').eq('id', user.id).maybeSingle()
+  const tier = (profile as { tier?: string } | null)?.tier ?? 'free'
+  const limit = await checkUsageLimit(supabase, user.id, 'course-analysis', tier)
+  if (!limit.allowed) {
+    return {
+      error: `You've used your ${USAGE_LIMITS[tier]['course-analysis']} course analyses this month — resets on ${limit.resetDate}.`,
+    }
+  }
+
+  const { claims, usage } = await analyzeCourseWithAI(input)
 
   const now = new Date().toISOString()
 
@@ -98,6 +110,11 @@ export async function runAnalysisAction(raceId: string) {
     .eq('id', brief.id)
 
   if (updateErr) return { error: `Failed to save analysis: ${updateErr.message}` }
+
+  // Log usage event — best-effort, never fails the request
+  try {
+    await logUsageEvent(supabase, user.id, 'course-analysis', AI_CONFIG.analysisModel, usage.input_tokens, usage.output_tokens)
+  } catch { /* intentionally swallowed */ }
 
   // Mirror sources into ai_sources table (delete old, insert new)
   await supabase.from('ai_sources').delete().eq('race_brief_id', brief.id)

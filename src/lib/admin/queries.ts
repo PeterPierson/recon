@@ -1,6 +1,7 @@
 import 'server-only'
 import { requireAdmin } from './guard'
 import { getAdminClient } from './supabase'
+import { getAiCostData, type AiCostData } from './ai-cost'
 
 export type RecentSignup = { id: string; email?: string; created_at: string }
 export type RecentRace = { name: string; race_date: string | null; created_at: string }
@@ -14,7 +15,10 @@ export interface AdminData {
   recentRaces: RecentRace[]
   signupsPerDay: DayCount[]
   racesPerDay: DayCount[]
+  aiCost: AiCostData
 }
+
+export type { AiCostData }
 
 function aggregateByDay(dates: string[], days = 30): DayCount[] {
   const now = new Date()
@@ -38,7 +42,7 @@ export async function getAdminData(): Promise<AdminData> {
   const thirtyDaysAgo = new Date()
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
 
-  const [racesCountResult, briefsCountResult, urlImportsResult, allRacesResult, recentRacesResult] =
+  const [racesCountResult, briefsCountResult, urlImportsResult, allRacesResult, recentRacesResult, aiCost] =
     await Promise.all([
       supabase.from('races').select('*', { count: 'exact', head: true }),
       supabase.from('race_briefs').select('*', { count: 'exact', head: true }),
@@ -52,6 +56,7 @@ export async function getAdminData(): Promise<AdminData> {
         .select('name, race_date, created_at')
         .order('created_at', { ascending: false })
         .limit(20),
+      getAiCostData(30),
     ])
 
   const { data: usersData } = await supabase.auth.admin.listUsers({ perPage: 1000 })
@@ -95,5 +100,6 @@ export async function getAdminData(): Promise<AdminData> {
     recentRaces: (recentRacesResult.data ?? []) as RecentRace[],
     signupsPerDay: aggregateByDay(signupDates),
     racesPerDay: aggregateByDay(raceDates),
+    aiCost,
   }
 }

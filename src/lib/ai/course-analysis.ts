@@ -122,7 +122,17 @@ Return a single claim with confidence "insufficient_data" stating that a race de
   return prompt
 }
 
-async function callAPI(input: CourseAnalysisInput): Promise<AiClaim[]> {
+export interface AIUsage {
+  input_tokens: number
+  output_tokens: number
+}
+
+interface CallAPIResult {
+  claims: AiClaim[]
+  usage: AIUsage
+}
+
+async function callAPI(input: CourseAnalysisInput): Promise<CallAPIResult> {
   const response = await client.messages.create({
     model: AI_CONFIG.analysisModel,
     max_tokens: AI_CONFIG.maxTokens,
@@ -139,10 +149,14 @@ async function callAPI(input: CourseAnalysisInput): Promise<AiClaim[]> {
     throw new Error('No tool_use block in API response')
   }
 
-  return validateAndFilterClaims(toolUseBlock.input)
+  return {
+    claims: validateAndFilterClaims(toolUseBlock.input),
+    usage: { input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens },
+  }
 }
 
-export async function analyzeCourseWithAI(input: CourseAnalysisInput): Promise<AiClaim[]> {
+export async function analyzeCourseWithAI(input: CourseAnalysisInput): Promise<{ claims: AiClaim[]; usage: AIUsage }> {
+  const zero: AIUsage = { input_tokens: 0, output_tokens: 0 }
   try {
     return await callAPI(input)
   } catch {
@@ -150,7 +164,7 @@ export async function analyzeCourseWithAI(input: CourseAnalysisInput): Promise<A
     try {
       return await callAPI(input)
     } catch {
-      return []
+      return { claims: [], usage: zero }
     }
   }
 }

@@ -24,6 +24,7 @@ export async function Header() {
         {user && (
           <nav className="scroll-x flex items-center gap-5 overflow-x-auto md:gap-7">
             <NavLink href="/dashboard" label="Races" />
+            <NavLink href="/garage" label="Garage" />
             <NavLink href="/profile" label="Profile" />
           </nav>
         )}
