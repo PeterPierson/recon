@@ -12,6 +12,7 @@ import { FuelingSection } from '@/components/race/FuelingSection'
 import { WeatherSection } from '@/components/race/WeatherSection'
 import { ChecklistSection } from '@/components/race/ChecklistSection'
 import { RaceActions } from '@/components/race/RaceActions'
+import { RaceDaySection, type BikeOption, type RaceDaySetup } from '@/components/race-day/RaceDaySection'
 import { computePacing } from '@/lib/pacing/engine'
 import { computeFueling } from '@/lib/fueling/engine'
 import { generateChecklist, mergeChecklist } from '@/lib/checklist/engine'
@@ -86,7 +87,7 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
 
   if (!user) redirect('/auth/login')
 
-  const [{ data: race }, { data: brief }, { data: profile }] = await Promise.all([
+  const [{ data: race }, { data: brief }, { data: profile }, bikesResult, raceDayResult] = await Promise.all([
     supabase
       .from('races')
       .select('*')
@@ -103,9 +104,24 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       .select('unit_preference, weight_kg, ftp, experience_level')
       .eq('id', user.id)
       .single(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any)
+      .from('bikes')
+      .select('id, name, type, fork_model, shock_model, tire_size_front, tire_size_rear, weight_kg')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any)
+      .from('race_day')
+      .select('bike_id, start_time')
+      .eq('race_id', id)
+      .maybeSingle(),
   ])
 
   if (!race) notFound()
+
+  const bikes: BikeOption[] = (bikesResult.data as BikeOption[] | null) ?? []
+  const raceDaySetup: RaceDaySetup | null = raceDayResult.data ?? null
 
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
   const refCode = raceRefCode(race.discipline, race.id)
@@ -452,6 +468,13 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
           </div>
         </section>
       )}
+
+      {/* Section 07 — Race Day */}
+      <RaceDaySection
+        raceId={race.id}
+        bikes={bikes}
+        setup={raceDaySetup}
+      />
 
       {/* PDF download + bottom actions */}
       <div className="mt-8 flex flex-wrap items-center gap-6 border-t border-[#222222] pt-8 text-sm">
