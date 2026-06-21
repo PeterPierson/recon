@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect, notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { updateBikeAction, deleteBikeAction } from '@/lib/actions/bikes'
-import { pressureToDisplay } from '@/lib/units'
+import { pressureToDisplay, weightToDisplay, weightUnit, type UnitPreference } from '@/lib/units'
 
 type BikeRow = {
   id: string
@@ -14,6 +14,7 @@ type BikeRow = {
   tire_size_rear: string | null
   tire_pressure_front_kpa: number | null
   tire_pressure_rear_kpa: number | null
+  weight_kg: number | null
 }
 
 export default async function EditBikePage({
@@ -30,15 +31,22 @@ export default async function EditBikePage({
   const { id } = await params
   const { error, saved } = await searchParams
 
-  // bikes is not in database.types.ts yet (added in migration 005 — regenerate after applying)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: bike } = await (supabase as any).from('bikes')
-    .select('*')
-    .eq('id', id)
-    .eq('user_id', user.id)
-    .single() as { data: BikeRow | null }
+  const [bikeResult, { data: profile }] = await Promise.all([
+    // bikes is not in database.types.ts yet (added in migration 005 — regenerate after applying)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any).from('bikes')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .single() as Promise<{ data: BikeRow | null }>,
+    supabase.from('profiles').select('unit_preference').eq('id', user.id).single(),
+  ])
 
+  const bike = bikeResult.data
   if (!bike) notFound()
+
+  const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
+  const wUnit = weightUnit(unitPref)
 
   const updateAction = updateBikeAction.bind(null, id)
 
@@ -80,6 +88,9 @@ export default async function EditBikePage({
       )}
 
       <form action={updateAction}>
+        {/* Hidden unit preference so the server action knows how to parse display values */}
+        <input type="hidden" name="unit_preference" value={unitPref} />
+
         <div className="label mb-3">Bike</div>
         <div className="mb-8 border border-[#222222]">
           <BikeField label="Name" name="name" required defaultValue={bike.name} />
@@ -110,6 +121,14 @@ export default async function EditBikePage({
               ))}
             </div>
           </div>
+          <BikeField
+            label={`Bike weight (${wUnit})`}
+            name="bike_weight"
+            defaultValue={weightToDisplay(bike.weight_kg, unitPref) || undefined}
+            placeholder={wUnit === 'lbs' ? 'e.g. 26.5' : 'e.g. 12.0'}
+            inputMode="decimal"
+            optional
+          />
           <BikeField
             label="Fork model"
             name="fork_model"

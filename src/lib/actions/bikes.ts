@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { parsePressureToKpa } from '@/lib/units'
+import { parsePressureToKpa, parseWeightToKg, type UnitPreference } from '@/lib/units'
 
 const VALID_TYPES = ['mtb', 'gravel'] as const
 
@@ -16,6 +16,7 @@ function parseBikeForm(formData: FormData): { error: string } | {
   tire_size_rear: string | null
   tire_pressure_front_kpa: number | null
   tire_pressure_rear_kpa: number | null
+  weight_kg: number | null
 } {
   const name = (formData.get('name') as string)?.trim()
   const type = formData.get('type') as string
@@ -25,6 +26,8 @@ function parseBikeForm(formData: FormData): { error: string } | {
   const tireSizeRear = (formData.get('tire_size_rear') as string)?.trim() || null
   const pressureFrontRaw = (formData.get('tire_pressure_front') as string)?.trim()
   const pressureRearRaw = (formData.get('tire_pressure_rear') as string)?.trim()
+  const bikeWeightRaw = (formData.get('bike_weight') as string)?.trim()
+  const unitPref = ((formData.get('unit_preference') as string) || 'imperial') as UnitPreference
 
   if (!name) return { error: 'Bike name is required.' }
   if (!VALID_TYPES.includes(type as typeof VALID_TYPES[number])) {
@@ -40,6 +43,7 @@ function parseBikeForm(formData: FormData): { error: string } | {
     tire_size_rear: tireSizeRear,
     tire_pressure_front_kpa: pressureFrontRaw ? parsePressureToKpa(pressureFrontRaw) : null,
     tire_pressure_rear_kpa: pressureRearRaw ? parsePressureToKpa(pressureRearRaw) : null,
+    weight_kg: bikeWeightRaw ? parseWeightToKg(bikeWeightRaw, unitPref) : null,
   }
 }
 

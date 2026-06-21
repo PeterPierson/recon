@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createBikeAction } from '@/lib/actions/bikes'
+import { type UnitPreference, weightUnit } from '@/lib/units'
 
 export default async function NewBikePage({
   searchParams,
@@ -12,7 +13,12 @@ export default async function NewBikePage({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/auth/login')
 
-  const { error } = await searchParams
+  const [{ error }, { data: profile }] = await Promise.all([
+    searchParams,
+    supabase.from('profiles').select('unit_preference').eq('id', user.id).single(),
+  ])
+
+  const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
 
   return (
     <div className="max-w-2xl">
@@ -46,16 +52,18 @@ export default async function NewBikePage({
         </div>
       )}
 
-      <BikeForm action={createBikeAction} />
+      <BikeForm action={createBikeAction} unitPref={unitPref} />
     </div>
   )
 }
 
 function BikeForm({
   action,
+  unitPref,
   defaults,
 }: {
   action: (formData: FormData) => Promise<void>
+  unitPref: UnitPreference
   defaults?: {
     name?: string
     type?: string
@@ -65,10 +73,15 @@ function BikeForm({
     tire_size_rear?: string | null
     tire_pressure_front?: string
     tire_pressure_rear?: string
+    bike_weight?: string
   }
 }) {
+  const wUnit = weightUnit(unitPref)
   return (
     <form action={action}>
+      {/* Hidden unit preference so the server action knows how to parse display values */}
+      <input type="hidden" name="unit_preference" value={unitPref} />
+
       <div className="label mb-3">Bike</div>
       <div className="mb-8 border border-[#222222]">
         <BikeField
@@ -105,6 +118,14 @@ function BikeForm({
             ))}
           </div>
         </div>
+        <BikeField
+          label={`Bike weight (${wUnit})`}
+          name="bike_weight"
+          defaultValue={defaults?.bike_weight}
+          placeholder={wUnit === 'lbs' ? 'e.g. 26.5' : 'e.g. 12.0'}
+          inputMode="decimal"
+          optional
+        />
         <BikeField
           label="Fork model"
           name="fork_model"
