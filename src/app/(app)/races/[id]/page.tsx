@@ -212,13 +212,11 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
     const storedSig = (brief?.pacing_strategy_json as { input_signature?: string } | null)
       ?.input_signature
     if (storedSig !== sig && brief?.id) {
-      const now = new Date().toISOString()
       await supabase
         .from('race_briefs')
         .update({
           pacing_strategy_json: plan as unknown as Json,
           fueling_plan_json: fuel as unknown as Json,
-          last_refreshed_at: now,
         })
         .eq('id', brief.id)
     }

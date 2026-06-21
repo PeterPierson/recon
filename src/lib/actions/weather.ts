@@ -204,7 +204,7 @@ export async function fetchWeatherAction(raceId: string): Promise<{ success?: bo
 
   const { error: updateErr } = await supabase
     .from('race_briefs')
-    .update({ weather_json: weatherData as unknown as Json, last_refreshed_at: now })
+    .update({ weather_json: weatherData as unknown as Json })
     .eq('id', brief.id)
 
   if (updateErr) return { error: `Failed to save weather: ${updateErr.message}` }
