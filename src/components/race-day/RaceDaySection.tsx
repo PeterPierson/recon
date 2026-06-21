@@ -18,6 +18,7 @@ export interface BikeOption {
 export interface RaceDaySetup {
   bike_id: string | null
   start_time: string | null
+  race_weight_kg: number | null
 }
 
 interface RaceDaySectionProps {
@@ -47,20 +48,7 @@ export function RaceDaySection({ raceId, bikes, setup }: RaceDaySectionProps) {
   }
 
   return (
-    <section className="mb-12">
-      <div className="mb-5">
-        <div className="mb-2 flex items-center gap-4">
-          <span className="mono text-xs text-[#707070]">07</span>
-          <h2 className="display text-2xl font-light text-[#f5f5f5]">Race day</h2>
-          <span className="mono text-[9px] uppercase tracking-[0.1em] border border-[#ff7a45]/40 text-[#ff7a45] px-1.5 py-0.5">
-            Premium · Unlocked
-          </span>
-        </div>
-        <div className="pl-9 text-sm text-[#b8b8b8]">
-          Gear call, conditions, wake check, timeline, and drop-bag manifest.
-        </div>
-      </div>
-
+    <div>
       {bikes.length === 0 ? (
         <div className="border border-[#222222] p-6 flex items-center justify-between gap-4">
           <p className="text-sm text-[#b8b8b8]">
@@ -137,6 +125,6 @@ export function RaceDaySection({ raceId, bikes, setup }: RaceDaySectionProps) {
           )}
         </form>
       )}
-    </section>
+    </div>
   )
 }

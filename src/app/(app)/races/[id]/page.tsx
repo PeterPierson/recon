@@ -13,6 +13,8 @@ import { WeatherSection } from '@/components/race/WeatherSection'
 import { ChecklistSection } from '@/components/race/ChecklistSection'
 import { RaceActions } from '@/components/race/RaceActions'
 import { RaceDaySection, type BikeOption, type RaceDaySetup } from '@/components/race-day/RaceDaySection'
+import { GearCallSection } from '@/components/race-day/GearCallSection'
+import { computeGearCall } from '@/lib/race-day/gear-call'
 import { computePacing } from '@/lib/pacing/engine'
 import { computeFueling } from '@/lib/fueling/engine'
 import { generateChecklist, mergeChecklist } from '@/lib/checklist/engine'
@@ -113,7 +115,7 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase as any)
       .from('race_day')
-      .select('bike_id, start_time')
+      .select('bike_id, start_time, race_weight_kg')
       .eq('race_id', id)
       .maybeSingle(),
   ])
@@ -122,6 +124,26 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
 
   const bikes: BikeOption[] = (bikesResult.data as BikeOption[] | null) ?? []
   const raceDaySetup: RaceDaySetup | null = raceDayResult.data ?? null
+
+  // Gear call — computed server-side from selected bike + profile weight
+  const selectedBike = raceDaySetup?.bike_id
+    ? bikes.find((b) => b.id === raceDaySetup.bike_id) ?? null
+    : null
+
+  const gearCallResult = selectedBike
+    ? computeGearCall({
+        bikeType: selectedBike.type,
+        discipline: race.discipline ?? null,
+        tireSizeFront: selectedBike.tire_size_front,
+        tireSizeRear: selectedBike.tire_size_rear,
+        forkModel: selectedBike.fork_model,
+        shockModel: selectedBike.shock_model,
+        bikeWeightKg: selectedBike.weight_kg,
+        // race_weight_kg from wake check takes precedence over profile weight
+        riderWeightKg: raceDaySetup?.race_weight_kg ?? profile?.weight_kg ?? null,
+        wet: false, // Stage C will wire in weather-based wet signal
+      })
+    : null
 
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
   const refCode = raceRefCode(race.discipline, race.id)
@@ -470,11 +492,34 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
       )}
 
       {/* Section 07 — Race Day */}
-      <RaceDaySection
-        raceId={race.id}
-        bikes={bikes}
-        setup={raceDaySetup}
-      />
+      <section className="mb-12">
+        <div className="mb-5">
+          <div className="mb-2 flex items-center gap-4">
+            <span className="mono text-xs text-[#707070]">07</span>
+            <h2 className="display text-2xl font-light text-[#f5f5f5]">Race day</h2>
+            <span className="mono text-[9px] uppercase tracking-[0.1em] border border-[#ff7a45]/40 text-[#ff7a45] px-1.5 py-0.5">
+              Premium · Unlocked
+            </span>
+          </div>
+          <div className="pl-9 text-sm text-[#b8b8b8]">
+            Gear call, conditions, wake check, timeline, and drop-bag manifest.
+          </div>
+        </div>
+
+        <RaceDaySection
+          raceId={race.id}
+          bikes={bikes}
+          setup={raceDaySetup}
+        />
+
+        {gearCallResult && selectedBike && (
+          <GearCallSection
+            result={gearCallResult}
+            bike={selectedBike}
+            wet={false}
+          />
+        )}
+      </section>
 
       {/* PDF download + bottom actions */}
       <div className="mt-8 flex flex-wrap items-center gap-6 border-t border-[#222222] pt-8 text-sm">
