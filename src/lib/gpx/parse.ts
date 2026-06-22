@@ -3,6 +3,8 @@ import { XMLParser } from 'fast-xml-parser'
 export interface ProfilePoint {
   distance_km: number
   elevation_m: number
+  lat?: number   // present only for GPX uploaded after Phase 8D; old races lack this
+  lon?: number
 }
 
 export interface ClimbData {
@@ -42,6 +44,8 @@ const MIN_SEGMENT_M = 500
 interface RawPoint {
   distanceM: number
   elevationM: number
+  lat?: number
+  lon?: number
 }
 
 function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -68,13 +72,15 @@ function resample(rawPoints: RawPoint[], intervalM: number): RawPoint[] {
     const p0 = rawPoints[rawIdx]
     const p1 = rawPoints[rawIdx + 1]
     if (p1 === undefined) {
-      result.push({ distanceM: targetM, elevationM: p0.elevationM })
+      result.push({ distanceM: targetM, elevationM: p0.elevationM, lat: p0.lat, lon: p0.lon })
     } else {
       const span = p1.distanceM - p0.distanceM
       const t = span === 0 ? 0 : (targetM - p0.distanceM) / span
       result.push({
         distanceM: targetM,
         elevationM: p0.elevationM + t * (p1.elevationM - p0.elevationM),
+        lat: p0.lat != null && p1.lat != null ? p0.lat + t * (p1.lat - p0.lat) : undefined,
+        lon: p0.lon != null && p1.lon != null ? p0.lon + t * (p1.lon - p0.lon) : undefined,
       })
     }
   }
@@ -88,7 +94,8 @@ function movingAverage(points: RawPoint[], window: number): RawPoint[] {
     const to = Math.min(points.length - 1, i + half)
     let sum = 0
     for (let j = from; j <= to; j++) sum += points[j].elevationM
-    return { distanceM: p.distanceM, elevationM: sum / (to - from + 1) }
+    // lat/lon pass through unchanged — smoothing only applies to elevation
+    return { distanceM: p.distanceM, elevationM: sum / (to - from + 1), lat: p.lat, lon: p.lon }
   })
 }
 
@@ -187,13 +194,13 @@ export function parseGpx(xmlContent: string): ParsedCourse {
 
   const startLat = trackPoints[0].lat
   const startLon = trackPoints[0].lon
-  const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: trackPoints[0].ele }]
+  const rawPoints: RawPoint[] = [{ distanceM: 0, elevationM: trackPoints[0].ele, lat: trackPoints[0].lat, lon: trackPoints[0].lon }]
   let cumulativeM = 0
   for (let i = 1; i < trackPoints.length; i++) {
     const prev = trackPoints[i - 1]
     const curr = trackPoints[i]
     cumulativeM += haversineM(prev.lat, prev.lon, curr.lat, curr.lon)
-    rawPoints.push({ distanceM: cumulativeM, elevationM: curr.ele })
+    rawPoints.push({ distanceM: cumulativeM, elevationM: curr.ele, lat: curr.lat, lon: curr.lon })
   }
 
   const resampled = resample(rawPoints, RESAMPLE_M)
@@ -212,6 +219,8 @@ export function parseGpx(xmlContent: string): ParsedCourse {
   const profilePoints: ProfilePoint[] = smoothed.map((p) => ({
     distance_km: Math.round(p.distanceM / 10) / 100,
     elevation_m: Math.round(p.elevationM),
+    lat: p.lat != null ? Math.round(p.lat * 1e6) / 1e6 : undefined,
+    lon: p.lon != null ? Math.round(p.lon * 1e6) / 1e6 : undefined,
   }))
 
   const climbSegs = findSegments(grades, CLIMB_GRADE_PCT, MIN_SEGMENT_M, RESAMPLE_M, 'up')

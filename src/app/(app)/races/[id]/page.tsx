@@ -14,7 +14,15 @@ import { ChecklistSection } from '@/components/race/ChecklistSection'
 import { RaceActions } from '@/components/race/RaceActions'
 import { RaceDaySection, type BikeOption, type RaceDaySetup } from '@/components/race-day/RaceDaySection'
 import { GearCallSection } from '@/components/race-day/GearCallSection'
+import { ConditionsSection } from '@/components/race-day/ConditionsSection'
+import { WindOverlaySection } from '@/components/race-day/WindOverlaySection'
+import { TimelineSection } from '@/components/race-day/TimelineSection'
+import { DropBagSection } from '@/components/race-day/DropBagSection'
 import { computeGearCall } from '@/lib/race-day/gear-call'
+import { extractStartHourConditions } from '@/lib/race-day/conditions'
+import { computeSegmentWinds } from '@/lib/race-day/wind-overlay'
+import { computeTimeline } from '@/lib/race-day/timeline'
+import { computeDropBag } from '@/lib/race-day/drop-bag'
 import { computePacing } from '@/lib/pacing/engine'
 import { computeFueling } from '@/lib/fueling/engine'
 import { generateChecklist, mergeChecklist } from '@/lib/checklist/engine'
@@ -124,26 +132,6 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
 
   const bikes: BikeOption[] = (bikesResult.data as BikeOption[] | null) ?? []
   const raceDaySetup: RaceDaySetup | null = raceDayResult.data ?? null
-
-  // Gear call — computed server-side from selected bike + profile weight
-  const selectedBike = raceDaySetup?.bike_id
-    ? bikes.find((b) => b.id === raceDaySetup.bike_id) ?? null
-    : null
-
-  const gearCallResult = selectedBike
-    ? computeGearCall({
-        bikeType: selectedBike.type,
-        discipline: race.discipline ?? null,
-        tireSizeFront: selectedBike.tire_size_front,
-        tireSizeRear: selectedBike.tire_size_rear,
-        forkModel: selectedBike.fork_model,
-        shockModel: selectedBike.shock_model,
-        bikeWeightKg: selectedBike.weight_kg,
-        // race_weight_kg from wake check takes precedence over profile weight
-        riderWeightKg: raceDaySetup?.race_weight_kg ?? profile?.weight_kg ?? null,
-        wet: false, // Stage C will wire in weather-based wet signal
-      })
-    : null
 
   const unitPref: UnitPreference = (profile?.unit_preference as UnitPreference) ?? 'imperial'
   const refCode = raceRefCode(race.discipline, race.id)
@@ -290,6 +278,69 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
   const carbPerKg = fuelingPlan
     ? fuelingPlan.pre_race_meal.carb_high_g / fuelingPlan.pre_race_meal.weight_kg
     : 4
+
+  // ── Race-day Group 2 computations (all vars needed above are now declared) ───
+
+  // Stage C: race-start-hour conditions → wet signal
+  const conditions = extractStartHourConditions(
+    weatherData,
+    raceDaySetup?.start_time ?? null,
+    race.race_date ?? null,
+    days,
+  )
+
+  // Stage B: gear call — now wired to conditions.isWet
+  const selectedBike = raceDaySetup?.bike_id
+    ? bikes.find((b) => b.id === raceDaySetup.bike_id) ?? null
+    : null
+
+  const gearCallResult = selectedBike
+    ? computeGearCall({
+        bikeType: selectedBike.type,
+        discipline: race.discipline ?? null,
+        tireSizeFront: selectedBike.tire_size_front,
+        tireSizeRear: selectedBike.tire_size_rear,
+        forkModel: selectedBike.fork_model,
+        shockModel: selectedBike.shock_model,
+        bikeWeightKg: selectedBike.weight_kg,
+        riderWeightKg: raceDaySetup?.race_weight_kg ?? profile?.weight_kg ?? null,
+        wet: conditions?.isWet ?? false,
+      })
+    : null
+
+  // Stage D: per-segment wind overlay (requires lat/lon in profile_points from GPX re-upload)
+  const hasLatLon = deterministic?.profile_points?.[0]?.lat != null
+  const segmentWinds = hasLatLon && weatherData?.type === 'forecast' && weatherData.forecast
+    ? computeSegmentWinds(
+        deterministic?.climbs ?? [],
+        deterministic?.descents ?? [],
+        deterministic?.profile_points ?? [],
+        weatherData.forecast.summary.wind_dir_deg,
+      )
+    : []
+
+  // Stage F: pre-race timeline
+  const timelineItems = computeTimeline(
+    race.race_date ?? null,
+    raceDaySetup?.start_time ?? null,
+    race.discipline ?? null,
+  )
+
+  // Stage G: drop-bag manifest
+  const raceLapCount = (race as Record<string, unknown>).lap_count as number | null ?? 1
+  const effectiveLapCountForDropBag =
+    ((race as Record<string, unknown>).lap_mode as string | null) === 'per_lap' && raceLapCount > 1
+      ? raceLapCount
+      : 1
+  const dropBagZones = fuelingPlan
+    ? computeDropBag(
+        fuelingPlan,
+        conditions,
+        [],
+        (deterministic?.distance_km ?? 0) * effectiveLapCountForDropBag,
+        effectiveLapCountForDropBag,
+      )
+    : []
 
   return (
     <div>
@@ -516,7 +567,33 @@ export default async function RaceBriefPage({ params }: { params: Promise<{ id: 
           <GearCallSection
             result={gearCallResult}
             bike={selectedBike}
-            wet={false}
+            wet={conditions?.isWet ?? false}
+          />
+        )}
+
+        <ConditionsSection
+          result={conditions}
+          unitPref={unitPref}
+        />
+
+        <WindOverlaySection
+          segmentWinds={segmentWinds}
+          windDirDeg={weatherData?.type === 'forecast' && weatherData.forecast ? weatherData.forecast.summary.wind_dir_deg : 0}
+          windSpeedMs={conditions?.wind_ms ?? 0}
+          hasLatLon={hasLatLon}
+          unitPref={unitPref}
+        />
+
+        <TimelineSection
+          items={timelineItems}
+          hasStartTime={!!(raceDaySetup?.start_time)}
+        />
+
+        {dropBagZones.length > 0 && (
+          <DropBagSection
+            zones={dropBagZones}
+            lapCount={effectiveLapCountForDropBag}
+            unitPref={unitPref}
           />
         )}
       </section>
